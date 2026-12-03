@@ -1,8 +1,8 @@
 {
- "corrida_utc": "2026-12-02T18:23Z",
+ "corrida_utc": "2026-12-03T22:10Z",
  "modo": "incremental",
  "resultado": "success",
- "chirps_hasta": "2026-11-25",
- "chirps_final_hasta": "2026-09-30",
- "imerg_hasta": "2026-11-28"
+ "chirps_hasta": "2026-11-30",
+ "chirps_final_hasta": "2026-10-31",
+ "imerg_hasta": "2026-12-01"
 }
