@@ -526,11 +526,11 @@ function capaComunidades(){const C=window.SAAT_COMUNIDADES;if(!C||!C.c)return nu
 document.getElementById('map').addEventListener('click',e=>{const b=e.target.closest('button[data-com]');if(b){if(map)map.closePopup();selectUnit(b.dataset.com);}});
 // Ficha de una comunidad (Mapa y mapa del Dashboard): plan de GOAL, estado actual y clima de su subcuenca
 function comPopupHTML(c,attr){const val=c.e!=='Localizada',U=UNITS[c.s],row=(k,v)=>'<tr><td>'+k+'</td><td><b>'+v+'</b></td></tr>';
-  let h='<div class="ppop"><div class="ph"><span class="com-ico'+(val?'':' nv')+'" style="background:'+(COM_C[c.r]||'#999')+';width:16px;height:16px"></span><div><b>'+c.n+'</b>'+
+  let h='<div class="ppop pcom"><div class="ph"><span class="com-ico'+(val?'':' nv')+'" style="background:'+(COM_C[c.r]||'#999')+';width:16px;height:16px"></span><div><b>'+c.n+'</b>'+
     '<small>Comunidad priorizada · '+(GEO.municipios[c.muni]?GEO.municipios[c.muni].nombre:'')+' · '+c.id+'</small></div></div>'+
     '<table>'+row('Riesgo (plan GOAL)','<span class="pill" style="background:'+(COM_C[c.r]||'#999')+'">'+c.r.toUpperCase()+'</span>')+
     row('Subcuenca',c.s+(U?' · '+U.short+' · '+U.area.toFixed(1)+' km²':''))+
-    row('Ubicación',val?c.e+' · '+c.f:'GeoNames/OSM · <span style="color:#b9770e">pendiente de validar</span>')+'</table>';
+    row('Ubicación',val?ubicTxt(c):'GeoNames/OSM · <span style="color:#b9770e">pendiente de validar</span>')+'</table>';
   if(U){try{const r=unitNow(c.s,curSrc),a=alertOf(r.spei),n=nivGoal(a.t),t=tecOf(c.s);
     h+='<div style="margin-top:6px;font-size:.74rem;color:#5c6b62;font-weight:700">ESTADO ACTUAL DE SU SUBCUENCA</div>'+
       '<div style="display:flex;align-items:center;gap:6px;margin-top:2px;flex-wrap:wrap">'+sirenImg(a.t,26)+'<span class="pill" style="background:'+a.c+'">'+(n?n.nom.toUpperCase():'SIN DATO')+'</span>'+
@@ -540,9 +540,17 @@ function comPopupHTML(c,attr){const val=c.e!=='Localizada',U=UNITS[c.s],row=(k,v
   if(C){const f0=v=>v===null||v===undefined?'—':Math.round(v).toLocaleString('es-HN');
     h+='<div style="margin-top:6px;font-size:.74rem;color:#5c6b62;font-weight:700">CLIMA DE REFERENCIA 1991–2020 DE SU SUBCUENCA</div><table>'+
       row('Lluvia anual',f0(C.Pan)+' mm')+(C.inicio&&C.fin?row('Estación lluviosa',fdTxt(C.inicio)+' – '+fdTxt(C.fin)):'')+(C.can?row('Canícula',fdTxt(C.can[0])+' – '+fdTxt(C.can[1])):'')+'</table>';}
-  if(c.qa)h+='<div class="note" style="margin-top:4px">'+c.qa+'</div>';
+  const nq=notaCom(c);if(nq)h+='<div class="note" style="margin-top:6px">'+nq+'</div>';
   if(U)h+='<div class="pbtn"><button class="btn lime" '+attr+'="'+c.s+'">Analizar su subcuenca</button></div>';
   return h+'</div>';}
+// Texto corto de la ubicación (la nota técnica de control de calidad queda en comunidades_geo_v2.csv)
+function ubicTxt(c){const e={'Validada (GOAL)':'Validada por GOAL','Corregida (GOAL)':'Corregida por GOAL','Localizada (GOAL)':'Ubicada por GOAL'}[c.e]||c.e;
+  const f=/catastro/i.test(c.f)?'catastro municipal':/google/i.test(c.f)?'Google Earth (escuela)':'';return e+(f?' · '+f:'');}
+function notaCom(c){const q=c.qa||'';
+  if(/FUERA del límite|Confirmar si pertenece/i.test(q))return 'El punto queda cerca del límite municipal; ubicación por confirmar con la municipalidad.';
+  if(/Confirmar cuál/i.test(q))return 'Nombre por confirmar con GOAL (parte alta / parte baja).';
+  if(/no cubierto por las subcuencas/i.test(q))return 'Queda fuera de las subcuencas del SAAT; se le asignó la más cercana.';
+  return '';}
 function fdTxt(d){return (typeof fmd==='function')?fmd(d):String(d);}
 function comLegendHTML(){const C=window.SAAT_COMUNIDADES;if(!C)return '';
   return '<span style="flex-basis:100%;height:0"></span><b style="color:#5c6b62">Comunidades priorizadas (planes de contingencia GOAL · '+C.meta.ubicadas+' de '+C.meta.total_plan+' ubicadas):</b>'+

@@ -55,3 +55,10 @@ pendientes de la app.
 Modificados: `index.html`, `app.js`, `umbrales_ui.js`, `historial_clima.js`, `ingest/umbrales_motor.js`, `ingest/motor_unidades.js`, `ingest/resumen.js`, `data/umbrales.js`, `README.md`.
 Nuevos: `data/comunidades_saat.js`, `img/logo_goal.svg`, `img/logo_goal_blanco.svg`, `img/logo_irlanda.png`,
 `img/logo_irlanda_blanco.png`, `docs/CAMBIOS_v7.md`.
+
+## v7.1 (2026-12-07, tarde) — corrección
+- Ficha de las comunidades: el texto ya no se sale del recuadro (la columna de valores podía quedar en una sola línea).
+  Ubicación en texto corto («Corregida por GOAL · catastro municipal») y, en lugar de la nota técnica de control de calidad,
+  una aclaración simple cuando corresponde (punto cerca del límite municipal, nombre por confirmar o fuera de las subcuencas).
+  La nota técnica completa sigue en `comunidades_geo_v2.csv`. Revisadas las 45 fichas en computadora y celular.
+- Archivos: `app.js`, `index.html`, `docs/CAMBIOS_v7.md`.
