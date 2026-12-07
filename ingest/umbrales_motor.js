@@ -59,3 +59,27 @@ function tecCompacto(t){if(!t)return null;const r1=v=>Math.round(v*10)/10,r2=v=>
   return {y:t.anio,f:t.fase,n:t.nivel,mx:t.max,asof:t.asof,
     l:t.lluvia?{c:t.lluvia.ciclo,m:t.lluvia.mes,p:r1(t.lluvia.p),u:t.lluvia.um,n:t.lluvia.nivel}:null,
     s:t.spei?{m1:t.spei.m1,m2:t.spei.m2,z1:r2(t.spei.z1),z2:r2(t.spei.z2),n:t.spei.nivel}:null};}
+
+/* ===========================================================================
+   v7 · Umbrales MES A MES y SEÑAL TEMPRANA (pedido de GOAL, reunión del 20-nov-2026)
+   - data/umbrales.js trae, por unidad, 'mes': 12 filas [normal, verde, amarilla, roja, señal] con la lluvia
+     de cada mes calendario equivalente a SPI −1.0 / −1.5 / −2.0 y −0.5 (ventana de 1 mes, Gamma 1991–2020).
+   - Las filas de los ciclos traen un 5.º valor: la lluvia acumulada equivalente a SPI −0.5.
+   - «Señal temprana» (seco incipiente, SPI ≤ −0.5) NO es un nivel de alerta del Manual: indica que conviene
+     vigilar más de cerca. El nivel técnico de la v5 no cambia.
+   - Solo se evalúa de mayo a octubre; de noviembre a abril la lluvia normal es casi nula y el mes es informativo.
+   =========================================================================== */
+const MES_EVAL=[5,6,7,8,9,10];
+const SENAL={k:'senal',t:'SEÑAL TEMPRANA',nom:'Señal temprana',c:'#d9b95b',d:'Seco incipiente (SPI ≤ −0.5): vigilar más de cerca; no activa alerta.'};
+function umbralesMes(uid){return (UMBR&&UMBR.u[uid]&&UMBR.u[uid].mes)?UMBR.u[uid].mes:null;}
+function senalDe(p,um){return !(p===null||p===undefined||!um||um[4]===null||um[4]===undefined)&&p<=um[4];}
+// Estado de la lluvia de un mes (y,m) con datos hasta a={y,m,d}: completo o en curso (parcial)
+function mesEstado(uid,y,m,a){const U=umbralesMes(uid);if(!U||!U[m-1])return null;const um=U[m-1];
+  if(mesCompleto(a,y,m)){const p=sumMonth(uid,'chirps',y,m);if(p===null)return null;
+    const n=nivelDeLluvia(p,um);return {y:y,m:m,p:p,um:um,n:n,s:n===0&&senalDe(p,um),completo:true,eval:MES_EVAL.indexOf(m)>=0};}
+  if(a.y===y&&a.m===m){const p=sumToDay(uid,'chirps',y,m,a.d);if(p===null)return null;
+    return {y:y,m:m,p:p,um:um,n:null,s:false,completo:false,dia:a.d,eval:MES_EVAL.indexOf(m)>=0};}
+  return null;}
+// Último mes completo de la estación lluviosa evaluado (mayo–octubre) con datos hasta a
+function mesVigente(uid,a){for(let k=0;k<14;k++){let y=a.y,m=a.m-k;while(m<1){m+=12;y--;}
+    if(MES_EVAL.indexOf(m)<0||!mesCompleto(a,y,m))continue;const e=mesEstado(uid,y,m,a);if(e)return e;}return null;}

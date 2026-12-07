@@ -41,6 +41,7 @@ const out = vm.runInContext(`(function(){
       const rd=v=>v===null?null:Math.round(v*1000)/1000;
       r[uid][src]={asof:x.asof,spei:rd(x.spei),spi:rd(x.spi),spei6:rd(x.spei6),spi6:rd(x.spi6),
         spei12:rd(x.spei12),spi12:rd(x.spi12),cdd:x.cdd,cddAct:x.cddAct,cddTemp:x.cddTemp,prelim:x.prelim,real:true};
+      if(x.emp)r[uid][src].emp=x.emp;   // v7: SPEI por ranking (puesto y años más secos)
       if(src==='chirps'){try{r[uid][src].tec=tecCompacto(tecnicoNow(uid));}catch(e){r[uid][src].tec=null;}}   // v5: nivel técnico
     });});
   return r;})()`, ctx);

@@ -211,6 +211,18 @@ function speiAt(uid,src,scale,endY,endM,endD){endD=endD||daysInMonth(endY,endM);
     const ref=[];for(let Y=REF_START;Y<=REF_END;Y++){const v=D(Y);if(v!==null)ref.push(v);}
     const z=I.spei(ref,tgt);if(z!==null)return z;  // log-logística (con control de ajuste)
     return I.speiEmpirico(ref,tgt);});}            // respaldo empírico (Gringorten)
+// v7 (2026-12-07): ¿el SPEI salió de la curva log-logística o del respaldo por RANKING (Gringorten)?
+// Con 30 años de referencia + el año evaluado, el ranking sólo da valores fijos (1.º −2.10, 2.º −1.64, 3.º −1.39,
+// 4.º −1.20, 5.º −1.05…): unidades vecinas con el mismo puesto muestran el mismo SPEI. No cambia ningún valor:
+// devuelve el método, el puesto y los años de referencia más secos, para mostrarlo con transparencia.
+function speiInfo(uid,src,scale,endY,endM,endD){endD=endD||daysInMonth(endY,endM);
+  return memo('speiInfo|'+uid+'|'+src+'|'+scale+'|'+endY+'|'+endM+'|'+endD,()=>{
+    const D=(Y)=>{const p=accumP(uid,src,Y,endM,endD,scale),e=accumPET(uid,Y,endM,endD,scale);return (p===null||e===null)?null:p-e;};
+    const tgt=D(endY);if(tgt===null)return null;
+    const ref=[],yrs=[];for(let Y=REF_START;Y<=REF_END;Y++){const v=D(Y);if(v!==null){ref.push(v);yrs.push([Y,v]);}}
+    if(I.spei(ref,tgt)!==null)return {emp:false};
+    const secos=yrs.filter(x=>x[1]<tgt).map(x=>x[0]);
+    return {emp:true,r:secos.length+1,n:ref.length+1,secos:secos};});}
 function normalMonth(uid,src,m){let s=0,n=0;for(let y=REF_START;y<=REF_END;y++){const v=sumMonth(uid,src,y,m);if(v!==null){s+=v;n++;}}return n?s/n:null;}
 function normalToDay(uid,src,m,dd){let s=0,n=0;for(let y=REF_START;y<=REF_END;y++){const v=sumToDay(uid,src,y,m,dd);if(v!==null){s+=v;n++;}}return n?s/n:null;}
 function ytdRain(uid,src){let t=0;for(let m=1;m<=LAST_MONTH;m++){const v=(m===LAST_MONTH)?sumToDay(uid,src,CUR_YEAR,m,LAST_DAY):sumMonth(uid,src,CUR_YEAR,m);if(v!=null)t+=v;}return t;}
@@ -308,7 +320,10 @@ function unitNowCalc(uid,src){const a=asOfO(uid,src),Y=a.y;
     spei6:speiAt(uid,src,6,Y,a.m,a.d),spi6:spiAt(uid,src,6,Y,a.m,a.d),
     spei12:speiAt(uid,src,12,Y,a.m,a.d),spi12:spiAt(uid,src,12,Y,a.m,a.d),cdd:cddMax(uid,src),
     cddAct:cddActual(uid,src),cddTemp:cddTemporada(uid,src).max,
-    prelim:esPreliminar(uid,src,a),real:isReal(uid,src)};}
+    prelim:esPreliminar(uid,src,a),real:isReal(uid,src),emp:empResumen(uid,src,a)};}
+// v7: puesto en el ranking para el SPEI-3/6/12 que salió del respaldo empírico, {3:[puesto,n,[años más secos]]}
+function empResumen(uid,src,a){const o={};[3,6,12].forEach(sc=>{const x=speiInfo(uid,src,sc,a.y,a.m,a.d);if(x&&x.emp)o[sc]=[x.r,x.n,x.secos];});
+  return Object.keys(o).length?o:null;}
 function unitNow(uid,src){
   if(!DATA[uid]&&RESUMEN&&RESUMEN.u&&RESUMEN.u[uid]&&RESUMEN.u[uid][src])return RESUMEN.u[uid][src];
   return unitNowCalc(uid,src);}
