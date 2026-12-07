@@ -1,4 +1,10 @@
-# SAAT Sequía **v4** · Municipios y subcuencas · Corredor Seco de Honduras
+# SAAT Sequías **v7** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
+
+> **v7 (2026-12-07) — umbrales mes a mes, señal temprana y comunidades.** Umbrales de la lluvia de cada mes (SPI −1.0/−1.5/−2.0)
+> y señal temprana (SPI −0.5) en `data/umbrales.js` (lo genera `b3_06_umbrales_app_v7.py`); panel de señales tempranas y SPEI-6/12
+> en Alertas; comunidades priorizadas de los planes de GOAL en el Mapa (`data/comunidades_saat.js`); nombre y logos del Manual de
+> bolsillo. No cambian el nivel técnico, Firestore ni el workflow. Detalle en `docs/CAMBIOS_v7.md`.
+>
 
 > **v6 (2026-11-23) — orden y estilo.** Barra fija con la unidad activa y los selectores; pestañas reordenadas (Subcuencas
 > dentro de Mapa, Comparativa dentro de Índices); Alertas con los íconos del Manual de bolsillo SAAT de GOAL (`img/`); ficha
@@ -9,7 +15,7 @@
 > compartido por la web y `ingest/resumen.js`) y `umbrales_ui.js` (pestaña 🎯 Umbrales). Incluye todas las correcciones de la
 > v4.1. No cambian Firestore, sus reglas ni el workflow. Detalle en `docs/CAMBIOS_v5.md`.
 
-Sistema de Alerta Anticipada Temprana (SAAT) ante sequías para **Cabañas** y
+Sistema de Alerta y Acciones Tempranas (SAAT) ante sequías para **Cabañas** y
 **Marcala** (La Paz) y **San Francisco** (Lempira). Consultoría **GOAL**, proyecto
 ICSP (apoyo Irish Aid), ref. **HN-M26-53765**.
 Autor: M.Sc. Roberto Elías Granados Chahín.

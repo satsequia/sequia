@@ -1,5 +1,5 @@
 /* ===========================================================================
-   SAAT Sequías v4 · Pestaña HISTORIAL + CLIMA DE REFERENCIA del Dashboard
+   SAAT Sequías v7 · Pestaña HISTORIAL + CLIMA DE REFERENCIA del Dashboard (v7: comunidades en el mapa)
    GOAL · Proyecto ICSP · HN-M26-53765 · M.Sc. Roberto Elías Granados Chahín
    ---------------------------------------------------------------------------
    Historial: lee 1 documento por unidad (v3_series/hist__{unidad}, generado cada
@@ -267,7 +267,7 @@ function exportHist(){const h=HIST[curUnit];if(!h)return;const thr=SEV[kind()][H
    =========================================================================== */
 const CR=()=>window.SAAT_CLIMA&&window.SAAT_CLIMA.u;
 const anualT=(u,k)=>avg(u[k]);
-let cVar='Pan',cMap=null,cLySubs=null,cLyMuni=null,cMuniDib=null;
+let cVar='Pan',cMap=null,cLySubs=null,cLyMuni=null,cMuniDib=null,cLyCom=null;   // v7: comunidades
 const RAMPA={Pan:['#eff3ff','#c6dbef','#9ecae1','#6baed6','#3182bd','#08519c'],pMO:['#f7fcf0','#d9f0d3','#a6dba0','#5aae61','#1b7837','#00441b'],
   T:['#ffffb2','#fed976','#feb24c','#fd8d3c','#f03b20','#bd0026']};
 const VTXT={Pan:'Lluvia anual (mm)',pMO:'Lluvia de mayo a octubre (% del año)',TX:'Temperatura máxima media (°C)',TM:'Temperatura media (°C)',TN:'Temperatura mínima media (°C)'};
@@ -334,6 +334,7 @@ function initCMap(){if(cMap||typeof L==='undefined')return;
   baseTopo().addTo(cMap);   // v5: Esri topográfico por defecto
   cMap.createPane('cm');cMap.getPane('cm').style.zIndex=420;cMap.getPane('cm').style.pointerEvents='none';
   cLySubs=L.layerGroup().addTo(cMap);cLyMuni=L.layerGroup().addTo(cMap);
+  cMap.createPane('ccom');cMap.getPane('ccom').style.zIndex=640;cLyCom=L.layerGroup().addTo(cMap);   // v7
   cMap.on('popupopen',e=>{const b=e.popup.getElement().querySelector('[data-sel]');if(b)b.addEventListener('click',()=>{cMap.closePopup();selectUnit(b.dataset.sel);});});
   segBind('cMapSeg',b=>{cVar=b.dataset.v;styleCMap();});}
 function drawCMap(){const el=document.getElementById('cMap');if(typeof L==='undefined'){el.innerHTML='<div style="padding:20px;color:#5c6b62">Mapa no disponible (sin Leaflet).</div>';return;}
@@ -343,6 +344,11 @@ function drawCMap(){const el=document.getElementById('cMap');if(typeof L==='unde
       const ly=L.geoJSON({type:'Feature',geometry:s.geometry,properties:{id:s.id}},{style:{color:'#fff',weight:1,fillOpacity:.85,fillColor:'#ccc'}});
       ly.__id=s.id;ly.bindPopup(()=>popClima(s.id),{maxWidth:260});ly.addTo(cLySubs);});
     L.geoJSON({type:'Feature',geometry:GEO.municipios[curMuni].geometry,properties:{}},{pane:'cm',interactive:false,style:{color:'#1c2b22',weight:2,fill:false}}).addTo(cLyMuni);
+    // v7: comunidades priorizadas del municipio, con su ficha (plan GOAL, estado y clima de su subcuenca)
+    cLyCom.clearLayers();const CC=window.SAAT_COMUNIDADES;
+    if(CC&&typeof comPopupHTML==='function')CC.c.filter(c=>c.muni===curMuni).forEach(c=>{const val=c.e!=='Localizada';
+      L.circleMarker(c.ll,{pane:'ccom',radius:6,color:val?'#1c2b22':'#555',weight:val?1.6:1.4,dashArray:val?null:'2 2',fillColor:COM_C[c.r]||'#999',fillOpacity:.95})
+        .bindTooltip('<b>'+esc(c.n)+'</b> · riesgo '+c.r.toLowerCase()+' (plan GOAL)').bindPopup(()=>comPopupHTML(c,'data-sel'),{maxWidth:330,maxHeight:300,autoPanPadding:[10,10]}).addTo(cLyCom);});
     const bb=L.featureGroup(cLySubs.getLayers().concat(cLyMuni.getLayers())).getBounds();if(bb.isValid())cMap.fitBounds(bb,{padding:[8,8]});}
   styleCMap();}
 function styleCMap(){if(!cLySubs)return;
@@ -353,4 +359,5 @@ function styleCMap(){if(!cLySubs)return;
   document.getElementById('cMapLeg').innerHTML='<b style="color:#5c6b62">'+VTXT[cVar]+':</b>'+R.map((c,j)=>'<span><i style="background:'+c+'"></i>'+f(a+j*st)+'–'+f(a+(j+1)*st)+'</span>').join('')+
     '<span><i style="background:#fff;border:3px solid #A4CD39"></i>Unidad seleccionada</span>'+
     (cVar[0]==='T'?'<span style="color:#b9770e">Las diferencias de temperatura entre subcuencas provienen de la corrección por elevación: NASA POWER (0.5°) no distingue subcuencas vecinas.</span>':
-     '<span style="color:#5c6b62">CHIRPS (≈5 km) apenas distingue subcuencas vecinas; las diferencias pequeñas no son significativas.</span>');}
+     '<span style="color:#5c6b62">CHIRPS (≈5 km) apenas distingue subcuencas vecinas; las diferencias pequeñas no son significativas.</span>')+
+    (typeof comLegendHTML==='function'?comLegendHTML():'');}
