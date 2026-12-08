@@ -1,5 +1,5 @@
 /* ===========================================================================
-   SAAT Sequías v7 · INTERFAZ (app.js) · GOAL · HN-M26-53765
+   SAAT Sequías v8 · INTERFAZ (app.js) · GOAL · HN-M26-53765
    Sistema de Alerta y Acciones Tempranas ante Sequías (nombre del Manual de bolsillo de GOAL)
    ---------------------------------------------------------------------------
    Arquitectura (TDR 53765 y RFO): GitHub Pages (esta web) + Firestore (base de
@@ -202,7 +202,8 @@ function renderView(v){asegurarVista(v);try{
   else if(v==='historial')renderHist();               // v4: historial_clima.js
   else if(v==='umbrales')renderUmb();                 // v5: umbrales_ui.js
   else if(v==='dashboard')renderDash();
-  else if(v==='alertas')renderAlerts();}catch(e){console.error('render '+v,e);}}
+  else if(v==='alertas')renderAlerts();
+  else if(v==='boletines'&&typeof renderBoletines==='function')renderBoletines();}catch(e){console.error('render '+v,e);}}   // v8
 
 /* ---- Escala OMM (McKee et al. 1993) ---- */
 const ESCALA=[{rng:'≥ 2.0',cls:'Extremadamente húmedo',color:'#5dade2'},{rng:'1.5 a 1.99',cls:'Muy húmedo',color:'#2ecc71'},
@@ -342,7 +343,7 @@ function renderDash(){
 /* ---- Exportación CSV ---- */
 function download(name,text){const b=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
-function csvName(kind){return 'SAAT_v7_'+curUnit+'_'+kind+'_'+new Date().toISOString().slice(0,10)+'.csv';}
+function csvName(kind){return 'SAAT_v8_'+curUnit+'_'+kind+'_'+new Date().toISOString().slice(0,10)+'.csv';}
 function exportMonthly(){const srcs=Object.keys(SOURCES);
   let t='# SAAT Sequías v4 · '+UNITS[curUnit].name+' · lluvia mensual areal (mm) y PET Hargreaves (mm)\n';
   t+='# fuentes reales: '+srcs.filter(s=>isReal(curUnit,s)).join(', ')+' · demo: '+(srcs.filter(s=>!isReal(curUnit,s)).join(', ')||'ninguna')+'\n';

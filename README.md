@@ -1,4 +1,9 @@
-# SAAT Sequías **v7** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
+# SAAT Sequías **v8** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
+
+> **v8 (2026-12-07) — módulo de boletines.** Pestaña 📄 Boletines (`boletines.js`): boletín mensual por municipio (2 págs.) y
+> aviso de nivel de alerta (1 pág.) en tamaño carta, con la línea gráfica del Manual de bolsillo SAAT de GOAL; descarga en PDF
+> y JPG. Detalle en `docs/CAMBIOS_v8.md`.
+>
 
 > **v7 (2026-12-07) — umbrales mes a mes, señal temprana y comunidades.** Umbrales de la lluvia de cada mes (SPI −1.0/−1.5/−2.0)
 > y señal temprana (SPI −0.5) en `data/umbrales.js` (lo genera `b3_06_umbrales_app_v7.py`); panel de señales tempranas y SPEI-6/12

@@ -3,8 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SAAT Sequías v7 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
+<title>SAAT Sequías v8 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<!-- v8: Jost (geométrica, en la línea del Manual de bolsillo) para los boletines -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
 <style>
   :root{
     --green:#007434; --green-d:#005325; --lime:#A4CD39; --lime-d:#8bbf1f;
@@ -185,6 +188,71 @@
   .ppop{min-width:270px}
   .ppop td+td{white-space:nowrap}
   .ppop.pcom{width:300px}.ppop.pcom table{width:100%;table-layout:fixed}.ppop.pcom td:first-child{width:42%}.ppop.pcom td+td{white-space:normal;overflow-wrap:anywhere}   /* v7: ficha de comunidad sin desbordes */
+  /* ===== v8 · Boletines (línea gráfica del Manual de bolsillo SAAT de GOAL) ===== */
+  .bol-ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
+  .bol-ctrl label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-bottom:4px}
+  .bol-ctrl input,.bol-ctrl select,.bol-ctrl textarea{width:100%;font:inherit;font-size:.86rem;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;box-sizing:border-box}
+  .bol-ctrl textarea{min-height:84px;resize:vertical}
+  #bolPrev{overflow:hidden;background:#d9ded6;border-radius:12px;padding:4px;margin-top:12px}
+  .bol-pages{display:flex;flex-direction:column;gap:14px}
+  .bol-page{width:816px;height:1056px;box-sizing:border-box;position:relative;overflow:hidden;background:#fff;padding:26px 36px 70px;
+    font-family:Jost,'Segoe UI',sans-serif;color:#263027;font-size:12px;line-height:1.35;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .bol-page *{box-sizing:border-box}
+  .bol-head{display:flex;align-items:center;justify-content:space-between;height:64px;margin-bottom:8px}
+  .bol-lg-irl{height:60px}.bol-lg-goal{height:30px}
+  .bol-head.slim{height:44px;margin-bottom:6px}.bol-head.slim .bol-lg-irl{height:42px}.bol-head.slim .bol-lg-goal{height:22px}
+  .bol-head-c{font-size:11px;font-weight:600;color:#5f7a5f;letter-spacing:.06em;text-transform:uppercase}
+  .bol-title{background:#e6efd6;border-radius:18px;padding:14px 20px 12px;margin-bottom:12px}
+  .bol-kicker{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#4d6b4f}
+  .bol-title h1{font-size:25px;line-height:1.1;margin:4px 0 4px;color:#06713b;font-weight:700}
+  .bol-sub{font-size:13px;color:#263027}
+  .bol-pill{display:flex;justify-content:center;gap:18px;background:#a2b980;color:#fff;font-weight:600;font-size:13px;border-radius:12px;padding:4px 10px;margin-top:9px}
+  .bol-sec{margin-bottom:10px}
+  .bol-alert{display:flex;align-items:center;gap:16px;border-radius:16px;padding:12px 18px}
+  .bol-alert-k{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+  .bol-alert-t{font-size:28px;font-weight:700;line-height:1.05}
+  .bol-alert-d{font-size:12.5px;margin-top:3px;max-width:560px}
+  .bol-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .bol-box{background:#f5f8f0;border:1px solid #dbe5cd;border-radius:14px;padding:9px 12px}
+  .bol-big{font-size:26px;font-weight:700;color:#06713b;line-height:1.1;margin:2px 0}
+  .bol-small{font-size:10.5px;color:#4b5a4d;line-height:1.35}
+  .bol-mut{font-size:10px;color:#6b786d}
+  .bol-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+  .bol-kpi{background:#fff;border:1px solid #dbe5cd;border-left:4px solid #a2b980;border-radius:12px;padding:8px 10px}
+  .bol-kpi-v{font-size:21px;font-weight:700;color:#06713b;line-height:1.1}.bol-kpi-v small{font-size:12px;margin-left:2px}
+  .bol-kpi-l{font-size:11px;font-weight:600;margin-top:2px}.bol-kpi-s{font-size:10px;color:#4b5a4d;margin-top:3px}
+  .bol-grid2{display:grid;grid-template-columns:1.45fr 1fr;gap:10px;margin-bottom:10px}
+  .bol-card{background:#fff;border:1px solid #dbe5cd;border-radius:16px;padding:10px 14px;margin-bottom:10px}
+  .bol-grid2 .bol-card{margin-bottom:0}
+  .bol-card h3{margin:0 0 6px;font-size:15px;color:#06713b;font-weight:700}
+  .bol-map{display:flex;justify-content:center;background:#f5f8f0;border-radius:10px}
+  .bol-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;margin-top:6px}
+  .bol-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:1px solid #fff;box-shadow:0 0 0 1px #c9d3c2}
+  .bol-leg i.dot{border-radius:50%;width:8px;height:8px;margin-right:2px;box-shadow:none}
+  .bol-chip{display:inline-block;font-size:10px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap}
+  .bol-tbl{width:100%;border-collapse:collapse;font-size:10.5px}
+  .bol-tbl th{background:#e6efd6;color:#06713b;text-align:left;padding:3px 6px;font-weight:700;white-space:nowrap}
+  .bol-tbl td{border-bottom:1px solid #e6ece0;padding:2px 6px;vertical-align:middle;line-height:1.25}
+  .bol-tbl td.c{text-align:center}
+  .bol-com{display:inline-block;border:1.5px solid;border-radius:8px;padding:0 4px;margin:1px 0;font-size:9px;line-height:1.3}
+  .bol-ul{margin:0;padding-left:16px;font-size:11.5px}.bol-ul li{margin-bottom:3px}
+  .bol-nivs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .bol-niv{border-radius:12px;padding:6px 8px;font-size:9.4px;opacity:.55;line-height:1.28}
+  .bol-niv.on{opacity:1;box-shadow:0 0 0 3px #06713b}
+  .bol-niv-h{display:flex;align-items:center;gap:5px;font-size:11.5px;margin-bottom:4px;flex-wrap:wrap}
+  .bol-hoy{font-size:8.5px;background:#06713b;color:#fff;border-radius:6px;padding:1px 5px}
+  .bol-obs{font-size:11.5px;white-space:normal}
+  .bol-notas{font-size:9.6px;color:#4b5a4d;line-height:1.35;background:#f5f8f0;border-radius:10px;padding:7px 10px}
+  .bol-foot{position:absolute;left:0;right:0;bottom:0;height:58px;background:#e6efd6 url(img/manual_patron.jpg) center 20%/cover;display:flex;align-items:flex-end;justify-content:space-between;padding:0 36px 8px}
+  .bol-foot-t,.bol-foot-p{background:rgba(255,255,255,.88);border-radius:8px;padding:3px 9px;font-size:9.5px;color:#2d3a2f}
+  .bol-page.c1 .bol-tbl{font-size:9.5px}.bol-page.c1 .bol-tbl td{padding:1px 5px}.bol-page.c1 .bol-com{font-size:8.5px;padding:0 3px}.bol-page.c1 .bol-chip{font-size:9px;padding:1px 6px}
+  .bol-page.c2 .bol-niv{font-size:8.6px;padding:5px 7px}.bol-page.c2 .bol-card{padding:8px 12px;margin-bottom:8px}.bol-page.c2 .bol-card h3{font-size:14px;margin-bottom:4px}
+  .bol-page.c3 .bol-notas{font-size:8.8px;padding:5px 8px}.bol-page.c3 .bol-ul{font-size:10.5px}.bol-page.c3 .bol-tbl td{padding:0 5px}
+  .bol-paso{display:flex;gap:9px;align-items:flex-start;font-size:11.2px;margin-bottom:7px}.bol-paso span{flex:0 0 24px;height:24px;border-radius:50%;background:#06713b;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .bol-aviso .bol-aviso-big{display:flex;align-items:center;gap:20px;border-radius:22px;padding:12px 24px;margin-bottom:10px}
+  .bol-aviso-t{font-size:40px;font-weight:700;line-height:1}
+  .bol-aviso .bol-title{padding:10px 20px 10px;margin-bottom:10px}
+
   .ppop .ph{display:flex;align-items:center;gap:8px;margin-bottom:6px}
   .ppop .ph img{height:38px}
   .ppop .ph b{display:block;font-size:.92rem;color:var(--green-d)}
@@ -213,7 +281,7 @@
 <header>
   <div class="head-in">
     <img src="img/logo_goal_blanco.svg" alt="GOAL" class="lg-goal"><img src="img/logo_irlanda_blanco.png" alt="Government of Ireland · International Development Programme" class="lg-irl">
-    <div class="ti">SAAT Sequías · v7<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
+    <div class="ti">SAAT Sequías · v8<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
   </div>
   <div class="lime-bar"></div>
 </header>
@@ -227,6 +295,7 @@
   <button data-v="umbrales">🎯 Umbrales</button>
   <button data-v="dashboard">📊 Dashboard</button>
   <button data-v="historial">🕰️ Historial</button>
+  <button data-v="boletines">📄 Boletines</button>
   <button data-v="metodologia">📖 Metodología</button>
 </div>
 <div class="ctxbar" id="ctxbar">
@@ -567,9 +636,33 @@
   </section>
 
   <!-- METODOLOGIA -->
+  <!-- v8: módulo de boletines y reportes (plantillas tamaño carta con la línea gráfica del Manual de bolsillo) -->
+  <section class="view" id="boletines">
+    <h2 class="sec">Boletines y reportes</h2>
+    <div class="vs" style="margin-bottom:10px">Plantillas en tamaño carta con la línea gráfica del Manual de bolsillo SAAT de GOAL, llenadas con los datos
+    más recientes de la aplicación (CHIRPS). Revise y complete los campos, y descargue en <b>PDF</b> o <b>JPG</b> para imprimir o difundir por WhatsApp.</div>
+    <div class="card">
+      <div class="bol-ctrl">
+        <div><label>Plantilla</label><div class="seg" id="bolTipo"><button class="active" data-t="boletin">Boletín mensual (2 págs.)</button><button data-t="aviso">Aviso de nivel de alerta (1 pág.)</button></div></div>
+        <div><label for="bolMuni">Municipio</label><select id="bolMuni"></select></div>
+        <div><label for="bolNum">Número de boletín (opcional)</label><input id="bolNum" placeholder="p. ej. 01-2026"></div>
+        <div><label for="bolEmite">Emite</label><input id="bolEmite" placeholder="p. ej. CODEM del municipio con apoyo técnico de GOAL"></div>
+        <div><label for="bolContacto">Contacto (opcional)</label><input id="bolContacto" placeholder="Teléfono o correo del CODEM"></div>
+        <div><label for="bolAcc">Acciones sugeridas (una por línea)</label><textarea id="bolAcc"></textarea>
+          <button class="btn" id="bolAccReset" style="margin-top:4px;font-size:.74rem">Restablecer las del nivel actual</button></div>
+        <div><label for="bolObs">Observaciones (opcional)</label><textarea id="bolObs" placeholder="Reportes de campo, pluviómetros, impactos observados…"></textarea></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">
+        <button class="btn" id="bolPdf">⬇ Descargar PDF</button><button class="btn lime" id="bolJpg">⬇ Descargar JPG</button>
+        <span class="note" id="bolInfo" style="margin:0"></span></div>
+      <p class="note">Las acciones sugeridas son una guía general: ajústelas al Plan de Contingencia del municipio. Los indicadores y umbrales son una propuesta de la consultoría pendiente de validación; la declaratoria de alerta corresponde al CODEM.</p>
+    </div>
+    <div id="bolPrev"></div>
+  </section>
+
   <section class="view" id="metodologia">
     <h2 class="vh">Metodología</h2>
-    <div class="vs">Índices validados (2026-09-14) + unidades de análisis por polígono (v3, 2026-09-30) + historial y clima de referencia (v4, 2026-11-05) + umbrales por ciclo y nivel técnico (v5, 2026-11-15) + reorganización y alertas GOAL (v6, 2026-11-23) + umbrales mes a mes, señal temprana y comunidades (v7, 2026-12-07).</div>
+    <div class="vs">Índices validados (2026-09-14) + unidades de análisis por polígono (v3, 2026-09-30) + historial y clima de referencia (v4, 2026-11-05) + umbrales por ciclo y nivel técnico (v5, 2026-11-15) + reorganización y alertas GOAL (v6, 2026-11-23) + umbrales mes a mes, señal temprana y comunidades (v7, 2026-12-07) + módulo de boletines (v8, 2026-12-07).</div>
     <div class="card">
       <h3 class="sec">Umbrales mes a mes y señal temprana (v7)</h3>
       <p class="par">A pedido de GOAL, cada mes de la estación lluviosa se compara también con su propio umbral: la lluvia de ese mes
@@ -658,7 +751,14 @@
       (2010, J. Climate); spei.csic.es; Climate Data Guide (UCAR); ETCCDI/climdex (índice CDD).</p>
     </div>
     <div class="card" id="novedades">
-      <h3 class="sec">Novedades de la v7</h3>
+      <h3 class="sec">Novedades de la v8</h3>
+      <p class="par">Nueva pestaña <b>📄 Boletines</b>: módulo de boletines y reportes con la línea gráfica, los colores, las sirenas, el
+      patrón de íconos y los logos del Manual de bolsillo SAAT de GOAL. Dos plantillas en tamaño carta, llenadas con los datos más
+      recientes (CHIRPS): <b>boletín mensual de monitoreo</b> por municipio (2 páginas: nivel de alerta, nivel técnico, lluvia del año
+      y del mes, días secos, SPEI a 6 y 12 meses, lluvia mes a mes, mapa y tabla por subcuenca con sus comunidades priorizadas, señales
+      tempranas, acciones sugeridas y significado de cada nivel) y <b>aviso de nivel de alerta</b> (1 página, para difusión del CODEM).
+      Campos editables (número, emite, contacto, acciones y observaciones) y descarga en <b>PDF</b> y <b>JPG</b>.</p>
+      <h3 class="sec" style="margin-top:12px">Novedades de la v7</h3>
       <p class="par">Nombre del sistema según el Manual de bolsillo de GOAL: <b>Sistema de Alerta y Acciones Tempranas ante Sequías</b>,
       con los logos del manual (GOAL y Government of Ireland · International Development Programme). En <b>🎯 Umbrales</b>, el
       <b>seguimiento mes a mes</b>: la lluvia de cada mes frente a su propio umbral, con su comportamiento desde 1981, y la
@@ -715,7 +815,7 @@
     <span class="partner-txt">Proyecto ICSP<small>Irish Aid</small></span>
     <span class="partner-txt">Corredor Seco<small>Honduras</small></span>
   </div>
-  <div class="foot-legal">SAAT Sequías v7 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Consultoría HN-M26-53765 · Datos: CHIRPS · NASA POWER · IMERG ·
+  <div class="foot-legal">SAAT Sequías v8 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Consultoría HN-M26-53765 · Datos: CHIRPS · NASA POWER · IMERG ·
   Límites y subcuencas: SIG del proyecto · M.Sc. Roberto Elías Granados Chahín</div>
 </footer>
 
@@ -740,5 +840,7 @@
 <script src="historial_clima.js"></script>
 <!-- v5: pestaña Umbrales y nivel técnico -->
 <script src="umbrales_ui.js"></script>
+<!-- v8: módulo de boletines -->
+<script src="boletines.js"></script>
 </body>
 </html>
