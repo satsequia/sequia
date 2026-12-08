@@ -1,7 +1,13 @@
-SAAT Sequías v9.1 (gráficos de pluviómetros)
-Subir a GitHub (satsequia/sequia, rama main), reemplazando:
-  pluviometros.js
+SAAT Sequías v9.2 (semáforo SAAT por temporada)
+Subir a GitHub (satsequia/sequia, rama main), reemplazando o agregando:
   index.html
+  app.js
+  boletines.js
+  historial_clima.js
+  README.md
+  ingest/estado_saat.js   (NUEVO)
+  ingest/resumen.js
   docs/CAMBIOS_v9.md
-Las reglas de Firestore NO cambian (no hay que volver a publicarlas).
-Luego abrir la app y presionar Ctrl+F5.
+Las reglas de Firestore y el workflow NO cambian.
+Después de subir: ejecutar una vez a mano el workflow de ingesta (Actions > Run workflow) para que el resumen
+traiga el nivel al cierre de década de todas las unidades. Luego abrir la app y presionar Ctrl+F5.

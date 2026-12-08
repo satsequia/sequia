@@ -1,5 +1,7 @@
 /* ===========================================================================
-   SAAT Sequías v9 · INTERFAZ (app.js) · GOAL · HN-M26-53765
+   SAAT Sequías v9.2 · INTERFAZ (app.js) · GOAL · HN-M26-53765
+   v9.2: semáforo SAAT por temporada y por cierre de década (ingest/estado_saat.js), paleta única,
+         ranking con percentil y área municipal por nivel.
    Sistema de Alerta y Acciones Tempranas ante Sequías (nombre del Manual de bolsillo de GOAL)
    ---------------------------------------------------------------------------
    Arquitectura (TDR 53765 y RFO): GitHub Pages (esta web) + Firestore (base de
@@ -66,13 +68,13 @@ function setCargando(on){const b=document.getElementById('srcBadge');if(on){b.cl
 
 /* ---- v6: niveles de alerta con los íconos del Manual de bolsillo SAAT (GOAL) ---- */
 const NIV_GOAL=[
-  {t:'NORMAL',k:'normal',nom:'Sin alerta',c:'#7f8c8d',r:'SPEI-3 mayor que −1.0',
+  {t:'NORMAL',k:'normal',nom:'Sin alerta',c:'#7f8c8d',r:'SPEI mayor que −1.0',
    d:'Lluvia dentro de lo normal o con déficit leve. Seguimiento de rutina de los indicadores.'},
-  {t:'ALERTA VERDE',k:'verde',nom:'Alerta verde',c:'#58d68d',r:'SPEI-3 ≤ −1.0',
+  {t:'ALERTA VERDE',k:'verde',nom:'Alerta verde',c:'#58d68d',r:'SPEI ≤ −1.0',
    d:'Vigilancia y preparación: se monitorean continuamente las variables climáticas y se capacita a los actores locales.'},
-  {t:'ALERTA AMARILLA',k:'amarilla',nom:'Alerta amarilla',c:'#f39c12',r:'SPEI-3 ≤ −1.5',
+  {t:'ALERTA AMARILLA',k:'amarilla',nom:'Alerta amarilla',c:'#f39c12',r:'SPEI ≤ −1.5',
    d:'Primeras señales de impacto: se implementan los planes de contingencia y se toman medidas para reducir daños.'},
-  {t:'ALERTA ROJA',k:'roja',nom:'Alerta roja',c:'#e74c3c',r:'SPEI-3 ≤ −2.0',
+  {t:'ALERTA ROJA',k:'roja',nom:'Alerta roja',c:'#e74c3c',r:'SPEI ≤ −2.0',
    d:'Respuesta inmediata a las necesidades de la comunidad: se activan los protocolos de emergencia.'}];
 function alertOf(z){return (z===null||z===undefined)?{t:'SIN DATO',c:'#7f8c8d'}:I.alertLevel(z);}
 function nivGoal(t){return NIV_GOAL.find(n=>n.t===t)||null;}
@@ -90,11 +92,33 @@ function serieListaEmp(id){try{return curSrc==='power'?powerReadyFor(id):tieneDo
 function ordTxt(k){return k+'.º';}
 function rankTxt(e,scale,asof,largo){if(!e)return '';const a=asof||{},y=a.y||CUR_YEAR,sec=e[2]||[];
   const w=scale?ventanaTxt(scale,y,a.m,a.d).replace(/ \d{4}/g,''):'';
-  if(!largo)return 'por ranking: '+ordTxt(e[0])+' más seco de '+e[1];
-  return 'Estimado <b>por ranking</b> (la curva log-logística no ajustó): el periodo '+w+' de '+y+' es el <b>'+ordTxt(e[0])+' más seco</b> de '+e[1]+
-    ' (referencia 1991–2020 + '+y+')'+(sec.length?'; más secos: '+sec.join(', '):'; ninguno de la referencia fue más seco')+
-    '. Con este método las unidades con el mismo puesto muestran el mismo SPEI.';}
-function rankChip(e){return e?' <span class="pill" style="background:#8e7cc3" title="SPEI estimado por ranking (respaldo empírico)">ranking '+ordTxt(e[0])+'/'+e[1]+'</span>':'';}
+  const pc=percentilRank(e);
+  if(!largo)return 'por ranking: '+ordTxt(e[0])+' más seco de '+e[1]+' (percentil '+pc+')';
+  return (scale?'SPEI-'+scale+' e':'E')+'stimado <b>por ranking</b>: en esta ventana los años de referencia varían poco y la curva log-logística no pasó el control de calidad. '+
+    'El periodo '+w+' de '+y+' es el <b>'+ordTxt(e[0])+' más seco de '+e[1]+'</b> (percentil '+pc+'; referencia 1991–2020 + '+y+')'+(sec.length?'; más secos: '+sec.join(', '):'; ninguno de la referencia fue más seco')+
+    '. Con 31 años el ranking solo da valores fijos (1.º −2.10 · 2.º −1.64 · 3.º −1.39 · 4.º −1.20 · 5.º −1.05 · 6.º −0.92 · 7.º −0.80): el decimal no es una medición continua y la alerta roja (≤ −2.0) solo es posible si es el año más seco.';}
+function rankChip(e){return e?' <span class="pill" style="background:#8e7cc3" title="SPEI estimado por ranking (respaldo empírico): puesto entre '+e[1]+' años, percentil '+percentilRank(e)+'">ranking '+ordTxt(e[0])+'/'+e[1]+' · p'+percentilRank(e)+'</span>':'';}
+/* ---- v9.2: paleta única = colores del nivel SAAT (los del Manual); la categoría McKee va solo como texto ---- */
+function colZ(z){if(z===null||z===undefined||isNaN(z))return '#c8cfcb';if(z<=-1)return I.alertLevel(z).c;if(z>=1)return '#5dade2';return '#7f8c8d';}
+// Chip de índice: señal temprana (−1.0 < z ≤ −0.5) con borde dorado, para no confundirla con la alerta amarilla
+function chipZ(z,txt){if(z!==null&&z!==undefined&&z>-1&&z<=-0.5)return '<span style="background:#fff;color:#8a6d00;border:1.5px solid #d9b95b" title="Señal temprana (seco incipiente, sin alerta)">'+txt+'</span>';
+  return '<span style="background:'+colZ(z)+'">'+txt+'</span>';}
+function nivNom(t){const n=nivGoal(t);return n?n.nom:'Sin dato';}
+function fechaCorta(a){return a?a.d+' '+MSHORT[a.m-1]:'—';}
+function proxCierre(a){const n=daysInMonth(a.y,a.m);return {y:a.y,m:a.m,d:a.d<10?10:a.d<20?20:n};}
+// «SPEI-6 −2.48 (rige) · SPEI-12 −2.46»
+function zsTxt(e){if(!e)return '—';return e.rector.esc.map(sc=>'SPEI-'+sc+' '+fmt(e.zs[sc])+(e.rector.esc.length>1&&sc===e.esc?' (rige)':'')).join(' · ');}
+function estadoCorto(e){return (e&&e.esc)?'SPEI-'+e.esc+' '+fmt(e.z):'—';}
+function baseTxt(e){if(!e)return '';return e.base==='decada'?'cierre de década '+fechaCorta(e.asof):'cálculo diario '+fechaCorta(e.asof);}
+const MARCA_BC='<span title="Subcuenca menor que 1.5 píxeles CHIRPS: baja confiabilidad, su serie es casi la del píxel que la contiene" style="color:#b9770e;font-weight:800;cursor:help"> ◌</span>';
+function marcaBC(id){return bajaConfiabilidad(id)?MARCA_BC:'';}
+// Barra del área municipal por nivel (subcuencas, ponderado por el área dentro del municipio)
+function areaBarHTML(mu,src){const A=areaPorNivel(mu,src),sin=Math.max(0,A.muniKm2-A.cubierto);
+  const segs=NIV_GOAL.slice().reverse().filter(n=>A.km2[n.t]>0).map(n=>({c:n.c,p:100*A.km2[n.t]/A.muniKm2,l:n.nom}));
+  if(A.km2['SIN DATO']>0)segs.push({c:'#c8cfcb',p:100*A.km2['SIN DATO']/A.muniKm2,l:'Sin dato'});
+  if(sin/A.muniKm2>0.005)segs.push({c:'#eef1ee',p:100*sin/A.muniKm2,l:'Sin subcuenca'});
+  return '<div class="areabar">'+segs.map(g=>'<i style="width:'+g.p.toFixed(1)+'%;background:'+g.c+'" title="'+g.l+': '+g.p.toFixed(0)+' %"></i>').join('')+'</div>'+
+    '<div class="arealeg">'+segs.map(g=>'<span><i style="background:'+g.c+'"></i>'+g.l+' <b>'+g.p.toFixed(0)+' %</b></span>').join('')+'</div>';}
 /* ---- UI helpers ---- */
 function fmt(z){return (z===null||z===undefined)?'—':(z>=0?'+':'')+z.toFixed(2);}
 function setText(sel,t){document.querySelectorAll(sel).forEach(e=>e.textContent=t);}
@@ -110,7 +134,7 @@ function fechaComun(uid){let best=null;Object.keys(SOURCES).forEach(src=>{if(!is
 function paint(cardId,labId,valId,prefix,z){const card=document.getElementById(cardId);
   if(z===null){card.style.background='var(--normal)';document.getElementById(labId).textContent='SIN DATO';
     document.getElementById(valId).textContent=prefix+': —';return;}
-  const al=I.alertLevel(z),cl=I.classify(z);card.style.background=cl.color;
+  const al=I.alertLevel(z),cl=I.classify(z);card.style.background=colZ(z);
   document.getElementById(labId).textContent=cl.cls;
   document.getElementById(valId).textContent=prefix+': '+fmt(z)+(al.t!=='NORMAL'?' · '+al.t:'');}
 function updBadge(){const b=document.getElementById('srcBadge');
@@ -162,13 +186,12 @@ function refreshAll(){
   document.getElementById('topWarn').innerHTML=isReal(curUnit,curSrc)?'':'<div class="warn">⚠ Esta fuente no cargó datos reales (sin conexión a la base de datos ni al respaldo): se muestran valores <b>demostrativos</b>.</div>';
   const asof=LAST_DAY+' '+MESES[LAST_MONTH-1]+' '+CUR_YEAR;
   const pre=esPreliminar(curUnit,curSrc,{y:CUR_YEAR,m:LAST_MONTH,d:LAST_DAY})?' <span class="pill" style="background:#2980b9">preliminar</span>':'';
-  document.getElementById('inicioSub').innerHTML='Fuente activa: <b>'+SOURCES[curSrc].name+'</b> · datos al <b>'+asof+'</b>'+pre+' · promedio sobre el polígono. Semáforo SAAT según SPEI-3 (McKee 1993).'+
-    '<br><span class="winline">Ventana SPEI-3 / SPI-3: <b>'+ventanaTxt(3,CUR_YEAR,LAST_MONTH,LAST_DAY)+'</b> comparada con la misma ventana de 1991–2020. Cada fuente se evalúa hasta su propia última fecha; para compararlas en la misma fecha use <b>Comparar fuentes</b> en la pestaña Índices.</span>';
-  const z3=speiAt(curUnit,curSrc,3,CUR_YEAR,LAST_MONTH,LAST_DAY);
-  paint('statusSpei','speiLabel','speiVal','SPEI-3',z3);
-  {const e=empOf(curUnit,unitNowCalc(curUnit,curSrc),3),el=document.getElementById('speiEmp');if(el)el.innerHTML=e?rankTxt(e,3,{y:CUR_YEAR,m:LAST_MONTH,d:LAST_DAY},true):'';}
-  renderCtx(z3,asof);
-  paint('statusSpi','spiLabel','spiValTxt','SPI-3',spiAt(curUnit,curSrc,3,CUR_YEAR,LAST_MONTH,LAST_DAY));
+  document.getElementById('inicioSub').innerHTML='Fuente activa: <b>'+SOURCES[curSrc].name+'</b> · datos al <b>'+asof+'</b>'+pre+' · promedio sobre el polígono. <b>Semáforo SAAT por temporada</b>: SPEI-3 de mayo a octubre; en la estación seca, el más seco de SPEI-6 y SPEI-12 (propuesta de la consultoría, pendiente de validación).'+
+    '<br><span class="winline">Ventanas al '+asof+': SPEI-3 <b>'+ventanaTxt(3,CUR_YEAR,LAST_MONTH,LAST_DAY)+'</b> · SPEI-6 <b>'+ventanaTxt(6,CUR_YEAR,LAST_MONTH,LAST_DAY)+'</b> · SPEI-12 <b>'+ventanaTxt(12,CUR_YEAR,LAST_MONTH,LAST_DAY)+'</b>, cada una comparada con la misma ventana de 1991–2020. Cada fuente se evalúa hasta su propia última fecha; para compararlas en la misma fecha use <b>Comparar fuentes</b> en la pestaña Índices.</span>';
+  const z3=speiAt(curUnit,curSrc,3,CUR_YEAR,LAST_MONTH,LAST_DAY),s3=spiAt(curUnit,curSrc,3,CUR_YEAR,LAST_MONTH,LAST_DAY);
+  const ev=estadoVigente(curUnit,curSrc);
+  renderEstadoInicio(ev,z3,s3);
+  renderCtx(ev,asof);
   const rain=ytdRain(curUnit,curSrc),normal=ytdNormal(curUnit,curSrc);
   const lastFull=(LAST_DAY>=daysInMonth(CUR_YEAR,LAST_MONTH))?LAST_MONTH:LAST_MONTH-1;
   let below=0;for(let mm=1;mm<=lastFull;mm++){const o=sumMonth(curUnit,curSrc,CUR_YEAR,mm),nn=normalMonth(curUnit,curSrc,mm);if(o!==null&&nn!==null&&o<nn)below++;}
@@ -185,16 +208,51 @@ function refreshAll(){
     'Racha máx. temporada abr–nov '+CUR_YEAR+': <b>'+ct.max+' d</b> · prom. hist. 1991–2020: '+hc.avg.toFixed(1)+' d';
   document.getElementById('kpiBelow').textContent=below+' / '+lastFull;
   if(typeof renderTecInicio==='function')renderTecInicio();      // v5: nivel técnico (umbrales_ui.js)
+  try{renderAreaInicio(ev);}catch(e){console.warn('área por nivel',e.message);}   // v9.2
   updBadge();
   const v=document.querySelector('.view.active').id;renderView(v);
 }
 // v6: barra fija con la unidad activa (nombre, tipo, área, fuente, fecha y nivel de alerta SPEI-3)
-function renderCtx(z3,asof){const u=UNITS[curUnit],m=GEO.municipios[u.muni],al=alertOf(z3),n=nivGoal(al.t),sub=u.tipo==='subcuenca';
+function renderCtx(ev,asof){const u=UNITS[curUnit],m=GEO.municipios[u.muni],al=ev?ev.al:{t:'SIN DATO',c:'#7f8c8d'},n=nivGoal(al.t),sub=u.tipo==='subcuenca';
   const k=document.getElementById('ctxKind');k.textContent=sub?'Subcuenca':'Municipio completo';k.className='ctx-k'+(sub?' sub':'');
   document.getElementById('ctxName').textContent=sub?u.short+' ('+u.id+') · '+m.nombre:m.nombre+' · '+m.depto;
   document.getElementById('ctxSub').innerHTML=u.area.toFixed(1)+' km²'+(sub?' · '+u.pctIn.toFixed(0)+'% dentro del municipio':' · '+subsOf(u.muni).length+' subcuencas')+
-    ' · <b>'+SOURCES[curSrc].name+'</b> al '+asof+' · SPEI-3 '+fmt(z3)+' → <b>'+(n?n.nom.toLowerCase():'sin dato')+'</b>';
-  const ic=document.getElementById('ctxIco');ic.src=sirenSrc(al.t);ic.title=(n?n.nom:'Sin dato')+' (SPEI-3 '+fmt(z3)+')';ic.alt=ic.title;}
+    ' · <b>'+SOURCES[curSrc].name+'</b> al '+asof+' · nivel SAAT ('+estadoCorto(ev)+', '+baseTxt(ev)+') → <b>'+(n?n.nom.toLowerCase():'sin dato')+'</b>';
+  const ic=document.getElementById('ctxIco');ic.src=sirenSrc(al.t);ic.title=(n?n.nom:'Sin dato')+' ('+estadoCorto(ev)+')';ic.alt=ic.title;}
+// v9.2: tarjetas de Inicio. Izquierda = nivel SAAT vigente (indicador según temporada, cierre de década).
+// Derecha = SPI-3 de contraste (may–oct) o corto plazo SPEI-3/SPI-3 referencial (estación seca).
+function renderEstadoInicio(ev,z3,s3){
+  const card=document.getElementById('statusSpei'),$=id=>document.getElementById(id);
+  if(!ev||ev.z===null){card.style.background='var(--normal)';$('speiLab').textContent='Nivel SAAT';$('speiLabel').textContent='SIN DATO';$('speiVal').textContent='—';$('speiEmp').innerHTML='';}
+  else{const n=nivGoal(ev.al.t),d=ev.diario;card.style.background=ev.al.c;
+    $('speiLab').textContent='Nivel SAAT · '+ev.rector.txt+' · '+ev.rector.temp;
+    $('speiLabel').textContent=n?n.nom:'Sin dato';
+    $('speiVal').textContent=zsTxt(ev)+' · '+I.classify(ev.z).cls.toLowerCase()+' (McKee)';
+    let h='';
+    if(ev.base==='decada'){const cambia=d&&d.al.t!==ev.al.t;
+      h+='Nivel vigente al <b>cierre de la década del '+fechaTxt(ev.asof)+'</b>. Cálculo diario al '+fechaTxt(d.asof)+': '+zsTxt(d)+' → '+nivNom(d.al.t).toLowerCase()+
+        (cambia?' <b>(provisional: el nivel cambia solo si se mantiene al cierre del '+fechaTxt(proxCierre(d.asof))+')</b>':'')+'.';}
+    else h+='Cálculo al '+fechaTxt(ev.asof)+' (sin cierre de década disponible).';
+    if(ev.emp)h+='<br>'+rankTxt(ev.emp,ev.esc,ev.asof,true);
+    $('speiEmp').innerHTML=h;}
+  const c2=document.getElementById('statusSpi'),seca=ev&&ev.rector.k!=='lluviosa';
+  c2.classList.toggle('ref',!!seca);
+  if(!seca){c2.style.background=s3===null?'var(--normal)':colZ(s3);$('spiLab').textContent='Contraste · SPI-3 (solo lluvia)';
+    $('spiLabel').textContent=s3===null?'SIN DATO':I.classify(s3).cls;$('spiValTxt').textContent='SPI-3: '+fmt(s3);$('spiEmp').innerHTML='';return;}
+  c2.style.background='';
+  $('spiLab').textContent='Corto plazo · SPEI-3 y SPI-3 · referencial en '+(ev.rector.k==='abril'?'abril':'la estación seca');
+  $('spiLabel').textContent=z3===null?'SIN DATO':(z3>-1&&z3<1?'Normal a 3 meses':I.classify(z3).cls+' a 3 meses');
+  $('spiValTxt').innerHTML='SPEI-3 '+fmt(z3)+' · SPI-3 '+fmt(s3);
+  const e3=empOf(curUnit,unitNowCalc(curUnit,curSrc),3);
+  $('spiEmp').innerHTML='<b>No define el nivel de alerta.</b> En esta época la lluvia normal es casi nula: el índice a 3 meses compara cantidades pequeñas y no conserva el déficit de la estación lluviosa. '+
+    'Ventana '+ventanaTxt(3,CUR_YEAR,LAST_MONTH,LAST_DAY)+': el día 1 de cada mes deja fuera el mes más antiguo, por eso puede cambiar bruscamente de un día a otro.'+
+    (e3?'<br>'+rankTxt(e3,3,{y:CUR_YEAR,m:LAST_MONTH,d:LAST_DAY},false)+'.':'');}
+// v9.2: cómo se reparte el municipio entre niveles y por qué el valor municipal no es el conteo de subcuencas
+function renderAreaInicio(ev){const el=document.getElementById('areaNiv');if(!el)return;const u=UNITS[curUnit];
+  if(u.tipo==='municipio'){el.innerHTML='<div class="card" style="margin-top:14px"><h3 class="sec" style="margin-bottom:6px">Área del municipio según el nivel SAAT de sus subcuencas</h3>'+areaBarHTML(curMuni,curSrc)+
+    '<p class="note" style="margin:6px 0 0">Porcentaje del área municipal, ponderado por el área de cada subcuenca <b>dentro</b> del municipio. El nivel del municipio completo (arriba) se calcula con la lluvia promedio de todo su polígono: '+
+    'no es el promedio ni el conteo de las subcuencas, y puede quedar en un nivel distinto al de la mayoría de ellas. Subcuencas menores que 1.5 píxeles CHIRPS (◌) tienen baja confiabilidad individual.</p></div>';return;}
+  el.innerHTML=bajaConfiabilidad(curUnit)?'<div class="warn" style="margin-top:14px">◌ <b>Baja confiabilidad individual</b>: esta subcuenca ('+u.area.toFixed(1)+' km²) es menor que 1.5 píxeles CHIRPS (≈ 29 km² cada uno). Su valor es casi el del píxel que la contiene; no interprete diferencias con subcuencas vecinas o con el municipio como reales.</div>':'';}
 // Render perezoso: sólo la pestaña visible (las demás se recalculan al abrirse)
 function renderView(v){asegurarVista(v);try{
   if(v==='mapa'){updateMap();renderSubs();}             // v6: Subcuencas integrada en Mapa
@@ -207,17 +265,18 @@ function renderView(v){asegurarVista(v);try{
   else if(v==='boletines'&&typeof renderBoletines==='function')renderBoletines();}catch(e){console.error('render '+v,e);}}   // v8
 
 /* ---- Escala OMM (McKee et al. 1993) ---- */
-const ESCALA=[{rng:'≥ 2.0',cls:'Extremadamente húmedo',color:'#5dade2'},{rng:'1.5 a 1.99',cls:'Muy húmedo',color:'#2ecc71'},
-  {rng:'1.0 a 1.49',cls:'Moderadamente húmedo',color:'#58d68d'},{rng:'−0.99 a 0.99',cls:'Condiciones normales',color:'#7f8c8d'},
-  {rng:'−1.0 a −1.49',cls:'Sequía moderada',color:'#f39c12'},{rng:'−1.5 a −1.99',cls:'Sequía severa',color:'#e74c3c'},
-  {rng:'≤ −2.0',cls:'Sequía extrema',color:'#c0392b'}];
+// v9.2: mismos colores que el nivel SAAT (sequía moderada = alerta verde, severa = amarilla, extrema = roja)
+const ESCALA=[{rng:'≥ 2.0',cls:'Extremadamente húmedo',color:'#2e86c1'},{rng:'1.5 a 1.99',cls:'Muy húmedo',color:'#5dade2'},
+  {rng:'1.0 a 1.49',cls:'Moderadamente húmedo',color:'#85c1e9'},{rng:'−0.99 a 0.99',cls:'Condiciones normales',color:'#7f8c8d'},
+  {rng:'−1.0 a −1.49',cls:'Sequía moderada',color:'#58d68d',niv:'alerta verde'},{rng:'−1.5 a −1.99',cls:'Sequía severa',color:'#f39c12',niv:'alerta amarilla'},
+  {rng:'≤ −2.0',cls:'Sequía extrema',color:'#e74c3c',niv:'alerta roja'}];
 function escalaHTML(activeCls){
   return '<div class="card" style="margin:0"><div style="font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px">Escala OMM · McKee et al. (1993)</div>'+
     ESCALA.map(s=>{const on=activeCls&&activeCls.toLowerCase()===s.cls.toLowerCase();
       return '<div style="display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:6px;'+(on?'background:#eef4ec;':'')+'">'+
         '<div style="width:74px;text-align:right;font-size:.72rem;color:var(--muted);flex-shrink:0;font-variant-numeric:tabular-nums">'+s.rng+'</div>'+
         '<div style="width:11px;height:11px;border-radius:50%;background:'+s.color+';flex-shrink:0;'+(on?'box-shadow:0 0 0 3px '+s.color+'44;':'')+'"></div>'+
-        '<div style="font-size:.82rem;color:'+s.color+';font-weight:'+(on?'800':'500')+'">'+s.cls+(on?' ◄':'')+'</div></div>';}).join('')+'</div>';}
+        '<div style="font-size:.82rem;color:#1c2b22;font-weight:'+(on?'800':'500')+'">'+s.cls+(s.niv?' <span style="color:var(--muted);font-weight:400">· '+s.niv+'</span>':'')+(on?' ◄':'')+'</div></div>';}).join('')+'</div>';}
 
 /* ---- Panel CDD (OMM/ETCCDI) ---- */
 function renderCDDPanel(uid,src){
@@ -290,16 +349,16 @@ function renderIdx(){
   const nm=curIdx.toUpperCase()+'-'+curScale;
   const cl=z===null?null:I.classify(z),al=z===null?null:I.alertLevel(z);const asof=LAST_DAY+' '+MESES[LAST_MONTH-1];
   const statusCard=z===null?'<div class="status-card" style="background:var(--normal)"><div class="lab">'+nm+'</div><div class="big">Sin dato suficiente</div></div>'
-    :'<div class="status-card" style="background:'+cl.color+'"><div class="lab">'+nm+' · '+SOURCES[curSrc].name+' · al '+asof+'</div><div class="big">'+fmt(z)+'</div><div class="spi">'+cl.cls+(al.t!=='NORMAL'?' · '+al.t:'')+'</div><div class="lab" style="margin-top:6px">Ventana: '+ventanaTxt(curScale,CUR_YEAR,LAST_MONTH,LAST_DAY)+'</div></div>';
+    :'<div class="status-card" style="background:'+colZ(z)+'"><div class="lab">'+nm+' · '+SOURCES[curSrc].name+' · al '+asof+'</div><div class="big">'+fmt(z)+'</div><div class="spi">'+cl.cls+(al.t!=='NORMAL'?' · '+al.t:'')+'</div><div class="lab" style="margin-top:6px">Ventana: '+ventanaTxt(curScale,CUR_YEAR,LAST_MONTH,LAST_DAY)+'</div></div>';
   const eI=curIdx==='spei'?(function(){const x=speiInfo(curUnit,curSrc,curScale,CUR_YEAR,LAST_MONTH,LAST_DAY);return x&&x.emp?[x.r,x.n,x.secos]:null;})():null;
   box.innerHTML='<div class="grid g2" style="align-items:start">'+statusCard+escalaHTML(cl?cl.cls:null)+'</div>'+
     (eI?'<div class="warn" style="margin-top:10px">ℹ '+rankTxt(eI,curScale,{y:CUR_YEAR,m:LAST_MONTH,d:LAST_DAY},true)+'</div>':'');
   note.textContent=(curIdx==='spei'?'SPEI = balance P − PET, log-logística (Vicente-Serrano et al. 2010).':'SPI = precipitación, ajuste Gamma (McKee 1993).')+' Mes en curso día-preciso (al '+asof+' vs. mismo día del histórico). Serie areal del polígono.'
-    +(curScale<=3?' En la estación seca (dic–abr) las escalas de 1 y 3 meses son solo referenciales: allí use 6 o 12 meses.':'')
+    +(curScale<=3?' En la estación seca las escalas de 1 y 3 meses son solo referenciales: el semáforo SAAT usa allí SPEI-6 y SPEI-12.':'')+' Colores = nivel SAAT de ese valor (verde ≤ −1.0 · amarilla ≤ −1.5 · roja ≤ −2.0).'
     +(curIdx==='spei'?' Si la log-logística no ajusta bien a un mes calendario, ese mes se estandariza con la distribución empírica (Gringorten).':'');
   const labels=[],data=[],cols=[];
   for(let m=1;m<=LAST_MONTH;m++){const ed=(m===LAST_MONTH)?LAST_DAY:daysInMonth(CUR_YEAR,m);const v=fn(curUnit,curSrc,curScale,CUR_YEAR,m,ed);
-    labels.push(MESES[m-1]);data.push(v);cols.push(v===null?'#ccc':I.classify(v).color);}
+    labels.push(MESES[m-1]);data.push(v);cols.push(colZ(v));}
   drawChart('idxChart','bar',labels,[{label:nm,data:data,backgroundColor:cols,borderRadius:3}],true);}
 
 /* ---- Comparar fuentes (v6: dentro de Índices, con su mismo índice y escala) ---- */
@@ -344,7 +403,7 @@ function renderDash(){
 /* ---- Exportación CSV ---- */
 function download(name,text){const b=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
-function csvName(kind){return 'SAAT_v8_'+curUnit+'_'+kind+'_'+new Date().toISOString().slice(0,10)+'.csv';}
+function csvName(kind){return 'SAAT_v9.2_'+curUnit+'_'+kind+'_'+new Date().toISOString().slice(0,10)+'.csv';}
 function exportMonthly(){const srcs=Object.keys(SOURCES);
   let t='# SAAT Sequías v4 · '+UNITS[curUnit].name+' · lluvia mensual areal (mm) y PET Hargreaves (mm)\n';
   t+='# fuentes reales: '+srcs.filter(s=>isReal(curUnit,s)).join(', ')+' · demo: '+(srcs.filter(s=>!isReal(curUnit,s)).join(', ')||'ninguna')+'\n';
@@ -374,23 +433,23 @@ function cddOf(id,r,key){let v=r[key];
   return v===undefined?null:v;}
 function cddTxt(v){return v===null||v===undefined?'—':v+' d';}
 function idxCell(z){if(z===null||z===undefined)return '<td class="num">—</td>';
-  const c=I.classify(z);return '<td class="num" title="'+c.cls+'"><span class="idot" style="background:'+c.color+'"></span>'+fmt(z)+'</td>';}
+  const c=I.classify(z);return '<td class="num" title="'+c.cls+'"><span class="idot" style="background:'+colZ(z)+'"></span>'+fmt(z)+'</td>';}
 let subIdx='spei',subScale=3;
 function renderSubs(){
-  subIdx=mapIdx==='spi'?'spi':'spei';subScale=(mapIdx==='spei'||mapIdx==='spi')?mapScale:3;   // v6: el gráfico sigue al mapa
+  subIdx=mapIdx==='spi'?'spi':'spei';subScale=(mapIdx==='spei'||mapIdx==='spi')?mapScale:(function(){const e=estadoVigente(curMuni,curSrc);return (mapIdx==='alerta'&&e&&e.esc)?e.esc:3;})();   // v9.2: en «Nivel de alerta» el gráfico usa la escala que rige   // v6: el gráfico sigue al mapa
   const m=GEO.municipios[curMuni],ids=subsOf(curMuni);
   const all=GEO.subcuencas[curMuni]||[],ast=all.filter(s=>s.astilla);
   document.getElementById('subSub').innerHTML=ids.length+' subcuencas analizables · cubren el <b>'+m.cobertura_subcuencas_pct+'%</b> del municipio ('+m.area_km2+' km²) · fuente <b>'+SOURCES[curSrc].name+'</b>'+(ast.length?' · '+ast.length+' polígono(s) excluido(s) por tener &lt;0.1 km² dentro del municipio':'');
   const rows=[unitNow(curMuni,curSrc)].concat(ids.map(id=>unitNow(id,curSrc)));
   const tb=document.querySelector('#subTable tbody');tb.innerHTML='';
-  [curMuni].concat(ids).forEach((id,k)=>{const u=UNITS[id],r=rows[k];const al=r.spei===null?{t:'SIN DATO',c:'#7f8c8d'}:I.alertLevel(r.spei);
+  [curMuni].concat(ids).forEach((id,k)=>{const u=UNITS[id],r=rows[k],ev=estadoVigente(id,curSrc),al=ev?ev.al:{t:'SIN DATO',c:'#7f8c8d'};
     const isM=u.tipo==='municipio';
-    tb.insertAdjacentHTML('beforeend','<tr data-u="'+id+'" class="'+(id===curUnit?'cur':'')+'"><td>'+(isM?'<b>MUNICIPIO</b>':id)+'</td><td>'+(isM?m.nombre+' (completo)':u.short)+'</td>'+
+    tb.insertAdjacentHTML('beforeend','<tr data-u="'+id+'" class="'+(id===curUnit?'cur':'')+'"><td>'+(isM?'<b>MUNICIPIO</b>':id+marcaBC(id))+'</td><td>'+(isM?m.nombre+' (completo)':u.short)+'</td>'+
       '<td class="num">'+u.area.toFixed(2)+'</td><td class="num">'+(isM?'100':u.pctIn.toFixed(1))+'</td><td class="num">'+(isM?'100':u.pctMuni.toFixed(1))+'</td>'+
       '<td class="num">'+u.pixEf+'</td>'+[3,6,12].map(s=>idxCell(idxOf(id,r,'spei',s))).join('')+[3,6,12].map(s=>idxCell(idxOf(id,r,'spi',s))).join('')+'<td class="num">'+cddTxt(cddOf(id,r,'cddAct'))+'</td><td class="num">'+cddTxt(cddOf(id,r,'cddTemp'))+'</td>'+
-      '<td style="white-space:nowrap">'+sirenImg(al.t,20)+'<span class="pill" style="background:'+al.c+'">'+al.t.replace('ALERTA ','')+'</span></td><td>'+(function(t){return t?nivPill(t.n):'—';})(tecOf(id))+'</td></tr>');});
+      '<td style="white-space:nowrap" title="'+(ev?estadoCorto(ev)+' · '+baseTxt(ev):'')+'">'+sirenImg(al.t,20)+'<span class="pill" style="background:'+al.c+'">'+al.t.replace('ALERTA ','')+'</span></td><td>'+(function(t){return t?nivPill(t.n):'—';})(tecOf(id))+'</td></tr>');});
   const a0=rows[0].asof,y0=a0.y||CUR_YEAR;
-  document.getElementById('subNote').innerHTML='Valores al '+a0.d+' '+MSHORT[a0.m-1]+' '+y0+' · ventanas: 3 meses '+ventanaTxt(3,y0,a0.m,a0.d)+' · 6 meses '+ventanaTxt(6,y0,a0.m,a0.d)+' · 12 meses '+ventanaTxt(12,y0,a0.m,a0.d)+'. “% dentro del muni.” = fracción del área de la subcuenca que cae dentro del límite municipal; “% del muni.” = fracción del municipio que ocupa. Subcuencas con “Píx. CHIRPS ef.” ≈ 1 son menores que un píxel: no interpretar diferencias pequeñas entre ellas. La columna Alerta usa SPEI-3 (semáforo SAAT); 6 y 12 meses muestran la sequía acumulada con los mismos umbrales. «Nivel técnico» = lluvia acumulada del ciclo y SPEI-3 de dos meses seguidos, siempre con CHIRPS (pestaña Umbrales).'+
+  document.getElementById('subNote').innerHTML='Valores al '+a0.d+' '+MSHORT[a0.m-1]+' '+y0+' · ventanas: 3 meses '+ventanaTxt(3,y0,a0.m,a0.d)+' · 6 meses '+ventanaTxt(6,y0,a0.m,a0.d)+' · 12 meses '+ventanaTxt(12,y0,a0.m,a0.d)+'. “% dentro del muni.” = fracción del área de la subcuenca que cae dentro del límite municipal; “% del muni.” = fracción del municipio que ocupa. Subcuencas con “Píx. CHIRPS ef.” ≈ 1 son menores que un píxel: no interpretar diferencias pequeñas entre ellas. La columna Alerta es el nivel SAAT vigente (SPEI-3 de mayo a octubre; en la estación seca, el más seco de SPEI-6 y SPEI-12; al cierre de la última década). ◌ = subcuenca menor que 1.5 píxeles CHIRPS (baja confiabilidad individual). «Nivel técnico» = lluvia acumulada del ciclo y SPEI-3 de dos meses seguidos, siempre con CHIRPS (pestaña Umbrales).'+
     (estacionSeca(rows[0].asof.m)?' <b>Estación seca:</b> la escala de 3 meses es referencial; use 6 o 12.':'');
   // gráfico por subcuenca: índice y escala elegidos (SPEI/SPI · 3/6/12 meses)
   const nm=subIdx.toUpperCase()+'-'+subScale,zM=idxOf(curMuni,rows[0],subIdx,subScale);
@@ -398,7 +457,7 @@ function renderSubs(){
   document.getElementById('subChartTtl').textContent=nm+' por subcuenca · '+SOURCES[curSrc].name+' (línea discontinua = municipio completo '+fmt(zM)+')';
   if(typeof Chart!=='undefined'){if(CH.subChart)CH.subChart.destroy();
     CH.subChart=new Chart(document.getElementById('subChart'),{type:'bar',data:{labels:labels,datasets:[
-      {label:nm,data:vals,backgroundColor:vals.map(v=>v===null?'#ccc':I.classify(v).color),borderRadius:3},
+      {label:nm,data:vals,backgroundColor:vals.map(v=>colZ(v)),borderRadius:3},
       {type:'line',label:'Municipio completo',data:ids.map(()=>zM),borderColor:'#1c2b22',borderDash:[6,4],pointRadius:0,borderWidth:1.5}]},
       options:{responsive:true,maintainAspectRatio:false,onClick:(e,els)=>{if(els.length)selectUnit(ids[els[0].index]);},
         plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>UNITS[ids[it[0].dataIndex]].short+' ('+ids[it[0].dataIndex]+')'}}},
@@ -407,7 +466,8 @@ function renderSubs(){
 /* ---- Alertas (v6): niveles GOAL → municipios → desglose ---- */
 function renderAlerts(){
   const all=MUNI_ORDER.flatMap(k=>[k].concat(subsOf(k))),rr={};
-  all.forEach(id=>{const r=unitNow(id,curSrc);rr[id]={r:r,a:alertOf(r.spei)};});
+  all.forEach(id=>{const r=unitNow(id,curSrc),e=estadoVigente(id,curSrc);rr[id]={r:r,e:e,a:e?e.al:alertOf(null)};});
+  {const e0=rr[curMuni].e,el=document.getElementById('alRector');if(el&&e0)el.innerHTML='Hoy rige: <b>'+e0.rector.txt+'</b>, '+e0.rector.temp+'; nivel de '+GEO.municipios[curMuni].nombre+' al <b>'+baseTxt(e0)+'</b>.';}
   const a0=rr[curMuni].r.asof;document.getElementById('alAsof').textContent='datos al '+a0.d+' '+MSHORT[a0.m-1]+' '+(a0.y||CUR_YEAR);
   // 1) Niveles de alerta (íconos GOAL) con las unidades que están en cada uno
   const g=document.getElementById('nivGrid'),curT=rr[curUnit]?rr[curUnit].a.t:null;
@@ -423,10 +483,12 @@ function renderAlerts(){
     return '<div class="mcard'+(k===curMuni?' on':'')+'" data-u="'+k+'"><img src="'+sirenSrc(x.a.t)+'" alt="'+(n?n.nom:'sin dato')+'"><div>'+
       '<div class="mn">'+m.nombre+' <span style="font-weight:400;color:var(--muted);font-size:.8rem">· '+m.depto+'</span></div>'+
       '<span class="pill" style="background:'+x.a.c+'">'+(n?n.nom.toUpperCase():'SIN DATO')+'</span>'+
-      '<div class="ml">SPEI-3 <b>'+fmt(x.r.spei)+'</b>'+rankChip(empOf(k,x.r,3))+' · SPI-3 '+fmt(x.r.spi)+' · racha seca '+cddTxt(cddOf(k,x.r,'cddAct'))+'</div>'+
+      '<div class="ml">Nivel SAAT: <b>'+(x.e?zsTxt(x.e):'—')+'</b>'+(x.e?rankChip(x.e.emp):'')+' <span style="color:var(--muted)">('+baseTxt(x.e)+')</span></div>'+
+      '<div class="ml" style="color:var(--muted)">SPEI-3 '+fmt(x.r.spei)+(x.e&&x.e.rector.k!=='lluviosa'?' (referencial)':'')+rankChip(empOf(k,x.r,3))+' · SPI-3 '+fmt(x.r.spi)+' · racha seca '+cddTxt(cddOf(k,x.r,'cddAct'))+'</div>'+
       '<div class="ml">Nivel técnico (umbrales de ciclo): '+(t?nivPill(t.n):'—')+'</div>'+
-      '<div class="chips-esc" title="SPEI a 3, 6 y 12 meses">'+[3,6,12].map(sc=>{const z=idxOf(k,x.r,'spei',sc);return '<span style="background:'+escColor(z)+'">SPEI-'+sc+' '+fmt(z)+'</span>';}).join('')+'</div>'+
-      '<div class="ml">Subcuencas: '+NIV_GOAL.filter(q=>cnt[q.t]).map(q=>'<b style="color:'+(q.k==='normal'?'#5c6b62':q.c)+'">'+cnt[q.t]+' '+q.nom.replace('Alerta ','').toLowerCase()+'</b>').join(' · ')+'</div></div></div>';}).join('');
+      '<div class="chips-esc" title="SPEI a 3, 6 y 12 meses (borde dorado = señal temprana)">'+[3,6,12].map(sc=>{const z=idxOf(k,x.r,'spei',sc);return chipZ(z,'SPEI-'+sc+' '+fmt(z));}).join('')+'</div>'+
+      '<div class="ml">Subcuencas: '+NIV_GOAL.filter(q=>cnt[q.t]).map(q=>'<b style="color:'+(q.k==='normal'?'#5c6b62':q.k==='verde'?'#1e8449':q.c)+'">'+cnt[q.t]+' '+q.nom.replace('Alerta ','').toLowerCase()+'</b>').join(' · ')+'</div>'+
+      '<div class="ml" style="margin-top:4px">Área del municipio por nivel (ponderada por área):</div>'+areaBarHTML(k,curSrc)+'</div></div>';}).join('');
   renderSenales(all,rr);   // v7
   // 3) Desglose (como en la v5, con íconos y el texto ya no pegado)
   const list=document.getElementById('alertList');list.innerHTML='';
@@ -434,31 +496,36 @@ function renderAlerts(){
     const cnt={};const subsH=subsOf(k).map(id=>{const s=rr[id].r,a=rr[id].a;
       cnt[a.t]=cnt[a.t]||{n:0,c:a.c};cnt[a.t].n++;
       return '<div class="alert-item" data-u="'+id+'" style="cursor:pointer">'+sirenImg(a.t,26)+
-        '<div class="b"><b style="font-size:.86rem">'+UNITS[id].short+' · '+id+'</b><span class="ln">'+UNITS[id].area.toFixed(1)+' km² · '+UNITS[id].pctIn.toFixed(0)+'% en muni. · SPEI-3 '+fmt(s.spei)+rankChip(empOf(id,s,3))+' · SPI-3 '+fmt(s.spi)+' · racha seca actual '+cddTxt(cddOf(id,s,'cddAct'))+'</span></div>'+
+        '<div class="b"><b style="font-size:.86rem">'+UNITS[id].short+' · '+id+marcaBC(id)+'</b><span class="ln">'+UNITS[id].area.toFixed(1)+' km² · '+UNITS[id].pctIn.toFixed(0)+'% en muni. · nivel SAAT '+estadoCorto(rr[id].e)+(rr[id].e?rankChip(rr[id].e.emp):'')+' · SPEI-3 '+fmt(s.spei)+' · SPI-3 '+fmt(s.spi)+' · racha seca actual '+cddTxt(cddOf(id,s,'cddAct'))+'</span></div>'+
         '<span class="pill" style="background:'+a.c+'">'+a.t.replace('ALERTA ','')+'</span></div>';}).join('');
     const counts=Object.keys(cnt).map(t=>'<span style="background:'+cnt[t].c+'">'+cnt[t].n+' '+t.replace('ALERTA ','').toLowerCase()+'</span>').join('');
     list.insertAdjacentHTML('beforeend','<details class="muni-grp"'+(k===curMuni?' open':'')+'><summary><div class="alert-item" data-u="'+k+'">'+sirenImg(al.t,40)+
       '<div class="b"><b>'+m.nombre+' · '+m.depto+' <span style="font-weight:400;color:var(--muted);font-size:.8rem">(municipio completo, '+m.area_km2+' km²)</span></b>'+
-      '<span class="ln">SPEI-3: '+fmt(r.spei)+rankChip(empOf(k,r,3))+' · SPI-3: '+fmt(r.spi)+' · racha seca actual: '+cddTxt(cddOf(k,r,'cddAct'))+' · máx. abr–nov: '+cddTxt(cddOf(k,r,'cddTemp'))+' · al '+r.asof.d+' '+MSHORT[r.asof.m-1]+'</span>'+
+      '<span class="ln">Nivel SAAT: '+zsTxt(rr[k].e)+(rr[k].e?rankChip(rr[k].e.emp):'')+' ('+baseTxt(rr[k].e)+') · SPEI-3: '+fmt(r.spei)+rankChip(empOf(k,r,3))+' · SPI-3: '+fmt(r.spi)+' · racha seca actual: '+cddTxt(cddOf(k,r,'cddAct'))+' · máx. abr–nov: '+cddTxt(cddOf(k,r,'cddTemp'))+' · al '+r.asof.d+' '+MSHORT[r.asof.m-1]+'</span>'+
       (function(t){return t?'<span class="ln">Nivel técnico por umbrales de ciclo (CHIRPS): '+nivPill(t.n)+'</span>':'';})(tecOf(k))+
       '<div class="counts">Subcuencas: '+counts+'</div></div><span class="pill" style="background:'+al.c+'">'+al.t+'</span></div></summary>'+
       '<div class="subs">'+subsH+'</div></details>');});}
 
 /* ---- v7: señal temprana (SPEI-3 entre −0.5 y −1.0) y sequía acumulada (SPEI-6/12) ---- */
 const SENAL_C='#d9b95b';
-function escColor(z){if(z===null||z===undefined)return '#b8c2bd';if(z<=-1)return I.alertLevel(z).c;return z<=-0.5?SENAL_C:'#7f8c8d';}
+function escColor(z){return colZ(z);}   // v9.2: la señal temprana se marca con borde (chipZ), no con un color de relleno
 function renderSenales(all,rr){const el=document.getElementById('senalBox');if(!el)return;
-  const sen=all.filter(id=>{const z=rr[id].r.spei;return z!==null&&z!==undefined&&z>-1&&z<=-0.5;});
-  const acu=all.filter(id=>{const z6=idxOf(id,rr[id].r,'spei',6),z12=idxOf(id,rr[id].r,'spei',12);return rr[id].a.t==='NORMAL'&&((z6!==null&&z6<=-1)||(z12!==null&&z12<=-1));});
+  const sen=all.filter(id=>{const e=rr[id].e,z=e?e.z:null;return z!==null&&z!==undefined&&z>-1&&z<=-0.5;});
+  const e0=rr[curMuni].e,lluv=!e0||e0.rector.k==='lluviosa';
+  // may–oct: SPEI-3 normal pero 6/12 en déficit · estación seca: SPEI-3 normal pero el nivel SAAT (6/12) en alerta
+  const acu=lluv?all.filter(id=>{const z6=idxOf(id,rr[id].r,'spei',6),z12=idxOf(id,rr[id].r,'spei',12);return rr[id].a.t==='NORMAL'&&((z6!==null&&z6<=-1)||(z12!==null&&z12<=-1));})
+    :all.filter(id=>{const z3=rr[id].r.spei;return rr[id].a.t!=='NORMAL'&&rr[id].a.t!=='SIN DATO'&&z3!==null&&z3!==undefined&&z3>-1;});
   const chip=id=>'<span data-u="'+id+'" style="cursor:pointer;display:inline-block;margin:2px;font-size:.74rem;font-weight:700;border:1px solid var(--line);border-radius:10px;padding:2px 8px;background:'+(UNITS[id].tipo==='municipio'?'#007434;color:#fff':'#f6f9f4')+'" title="'+(UNITS[id].tipo==='municipio'?'Municipio completo':UNITS[id].short)+'">'+(UNITS[id].tipo==='municipio'?GEO.municipios[id].nombre:id)+'</span>';
   const seca=estacionSeca((rr[curMuni].r.asof||{}).m||LAST_MONTH);
   el.innerHTML='<div class="grid g2"><div><b style="color:#8a6d00">◔ Señal temprana · '+sen.length+' unidad(es)</b>'+
-    '<p class="note" style="margin:4px 0 6px">SPEI-3 entre −0.5 y −1.0: seco incipiente, todavía sin alerta. Vigilar y preparar acciones anticipatorias.</p>'+
+    '<p class="note" style="margin:4px 0 6px">Índice que rige el nivel SAAT ('+(e0?e0.rector.txt:'SPEI-3')+') entre −0.5 y −1.0: seco incipiente, todavía sin alerta. Vigilar y preparar acciones anticipatorias.</p>'+
     (sen.length?sen.map(chip).join(''):'<span class="note">Ninguna unidad en señal temprana.</span>')+'</div>'+
-    '<div><b style="color:#a04000">◕ Sequía acumulada sin alerta a 3 meses · '+acu.length+' unidad(es)</b>'+
-    '<p class="note" style="margin:4px 0 6px">SPEI-3 normal pero SPEI-6 o SPEI-12 ≤ −1.0: el déficit de meses anteriores persiste (fuentes de agua y suelo).</p>'+
+    (lluv?'<div><b style="color:#a04000">◕ Sequía acumulada sin alerta a 3 meses · '+acu.length+' unidad(es)</b>'+
+    '<p class="note" style="margin:4px 0 6px">SPEI-3 normal pero SPEI-6 o SPEI-12 ≤ −1.0: el déficit de meses anteriores persiste (fuentes de agua y suelo).</p>':
+    '<div><b style="color:#a04000">◕ En alerta por sequía acumulada aunque el SPEI-3 sea normal · '+acu.length+' unidad(es)</b>'+
+    '<p class="note" style="margin:4px 0 6px">No es una contradicción: en la estación seca el SPEI-3 compara poca lluvia y no conserva el déficit de la estación lluviosa; el nivel SAAT se define con SPEI-6 y SPEI-12.</p>')+
     (acu.length?acu.map(chip).join(''):'<span class="note">Ninguna unidad en esta condición.</span>')+'</div></div>'+
-    (seca?'<div class="warn" style="margin-top:10px">⚠ Estación seca: el SPEI-3 es referencial; para anticipar, guíese por el SPEI-6 y SPEI-12.</div>':'');
+    (seca?'<div class="warn" style="margin-top:10px">⚠ Estación seca: el SPEI-3 es referencial; el semáforo SAAT usa SPEI-6 y SPEI-12.</div>':'');
   el.querySelectorAll('[data-u]').forEach(e=>e.addEventListener('click',()=>selectUnit(e.dataset.u)));}
 
 /* ---- Charts ---- */
@@ -534,11 +601,11 @@ function comPopupHTML(c,attr){const val=c.e!=='Localizada',U=UNITS[c.s],row=(k,v
     '<table>'+row('Riesgo (plan GOAL)','<span class="pill" style="background:'+(COM_C[c.r]||'#999')+'">'+c.r.toUpperCase()+'</span>')+
     row('Subcuenca',c.s+(U?' · '+U.short+' · '+U.area.toFixed(1)+' km²':''))+
     row('Ubicación',val?ubicTxt(c):'GeoNames/OSM · <span style="color:#b9770e">pendiente de validar</span>')+'</table>';
-  if(U){try{const r=unitNow(c.s,curSrc),a=alertOf(r.spei),n=nivGoal(a.t),t=tecOf(c.s);
+  if(U){try{const r=unitNow(c.s,curSrc),ev=estadoVigente(c.s,curSrc),a=ev?ev.al:alertOf(null),n=nivGoal(a.t),t=tecOf(c.s);
     h+='<div style="margin-top:6px;font-size:.74rem;color:#5c6b62;font-weight:700">ESTADO ACTUAL DE SU SUBCUENCA</div>'+
       '<div style="display:flex;align-items:center;gap:6px;margin-top:2px;flex-wrap:wrap">'+sirenImg(a.t,26)+'<span class="pill" style="background:'+a.c+'">'+(n?n.nom.toUpperCase():'SIN DATO')+'</span>'+
-      '<span style="font-size:.74rem;color:#5c6b62">SPEI-3 '+fmt(r.spei)+(function(e){return e?' ('+rankTxt(e,3,r.asof,false)+')':'';})(empOf(c.s,r,3))+' · '+SOURCES[curSrc].name+' al '+r.asof.d+' '+MSHORT[r.asof.m-1]+'</span></div>'+
-      '<table>'+row('SPEI 6 · 12 meses',fmt(idxOf(c.s,r,'spei',6))+' · '+fmt(idxOf(c.s,r,'spei',12)))+row('Nivel técnico (CHIRPS)',t?nivPill(t.n):'—')+'</table>';}catch(e){console.warn('ficha comunidad',e.message);}}
+      '<span style="font-size:.74rem;color:#5c6b62">Nivel SAAT: '+zsTxt(ev)+(ev&&ev.emp?' ('+rankTxt(ev.emp,ev.esc,ev.asof,false)+')':'')+' · '+SOURCES[curSrc].name+', '+baseTxt(ev)+'</span></div>'+
+      '<table>'+row('SPEI 3 · 6 · 12 meses',fmt(r.spei)+' · '+fmt(idxOf(c.s,r,'spei',6))+' · '+fmt(idxOf(c.s,r,'spei',12)))+row('Nivel técnico (CHIRPS)',t?nivPill(t.n):'—')+'</table>';}catch(e){console.warn('ficha comunidad',e.message);}}
   const C=window.SAAT_CLIMA&&window.SAAT_CLIMA.u&&window.SAAT_CLIMA.u[c.s];
   if(C){const f0=v=>v===null||v===undefined?'—':Math.round(v).toLocaleString('es-HN');
     h+='<div style="margin-top:6px;font-size:.74rem;color:#5c6b62;font-weight:700">CLIMA DE REFERENCIA 1991–2020 DE SU SUBCUENCA</div><table>'+
@@ -577,7 +644,7 @@ let pendingBounds=null;
 function fitIfVisible(){if(!map||!pendingBounds)return;const el=document.getElementById('map');
   if(el.offsetWidth===0)return;map.invalidateSize();map.fitBounds(pendingBounds,{padding:[12,12]});pendingBounds=null;}
 function valColor(id){const r=unitNow(id,curSrc);
-  if(mapIdx==='alerta'){const a=alertOf(r.spei),n=nivGoal(a.t);return {c:a.c,v:(n?n.nom:'sin dato')+' (SPEI-3 '+fmt(r.spei)+')',r:r};}
+  if(mapIdx==='alerta'){const ev=estadoVigente(id,curSrc),a=ev?ev.al:alertOf(null),n=nivGoal(a.t);return {c:a.c,v:(n?n.nom:'sin dato')+' ('+estadoCorto(ev)+')',r:r};}
   if(mapIdx==='tec'){const t=tecOf(id);        // v5: nivel técnico (siempre CHIRPS)
     return (!t||t.n===null)?{c:'#d5dbd8',v:'sin evaluar',r:r}:{c:NIVELES[t.n].c,v:NIVELES[t.n].t.toLowerCase(),r:r};}
   if(mapIdx==='cdd'){const v=cddOf(id,r,'cddAct');
@@ -592,45 +659,44 @@ function mapIdxLabel(){return mapIdx==='alerta'?'Nivel de alerta':mapIdx==='tec'
 function styleSubs(){
   Object.keys(subLayerById).forEach(id=>{const lyr=subLayerById[id];if(!UNITS[id])return;
     const vc=valColor(id),u=UNITS[id],sel=id===curUnit;
-    lyr.setStyle({fillColor:vc.c,color:sel?'#A4CD39':'#ffffff',weight:sel?4:1,fillOpacity:.72});
+    lyr.setStyle({fillColor:vc.c,color:sel?'#A4CD39':(bajaConfiabilidad(id)?'#5c6b62':'#ffffff'),weight:sel?4:1,dashArray:(!sel&&bajaConfiabilidad(id))?'3 3':null,fillOpacity:.72});
     if(sel)lyr.bringToFront();
-    lyr.unbindTooltip();lyr.bindTooltip('<b>'+u.short+' ('+id+')</b> · '+mapIdxLabel()+': <b>'+vc.v+'</b><br><span style="color:#5c6b62">Clic para ver la ficha</span>',{sticky:true});});
+    lyr.unbindTooltip();lyr.bindTooltip('<b>'+u.short+' ('+id+')</b>'+marcaBC(id)+' · '+mapIdxLabel()+': <b>'+vc.v+'</b><br><span style="color:#5c6b62">'+(bajaConfiabilidad(id)?'Menor que 1.5 píxeles CHIRPS: baja confiabilidad individual. ':'')+'Clic para ver la ficha</span>',{sticky:true});});
   // v6: sirena del nivel de alerta (SPEI-3) de cada municipio, en la capa «Nivel de alerta»
   MUNI_ORDER.forEach(k=>{const mk=muniSirenById[k];if(!mk)return;
     if(mapIdx!=='alerta'){if(map.hasLayer(mk))map.removeLayer(mk);return;}
-    const a=alertOf(unitNow(k,curSrc).spei),n=nivGoal(a.t);
+    const ev=estadoVigente(k,curSrc),a=ev?ev.al:alertOf(null),n=nivGoal(a.t);
     mk.setIcon(L.divIcon({className:'muni-siren',html:'<img src="'+sirenSrc(a.t)+'" alt="">',iconSize:[30,28],iconAnchor:[15,30]}));
-    mk.unbindTooltip();mk.bindTooltip('<b>'+GEO.municipios[k].nombre+'</b> (municipio completo) · '+(n?n.nom:'sin dato')+'<br><span style="color:#5c6b62">Clic para ver la ficha</span>');
+    mk.unbindTooltip();mk.bindTooltip('<b>'+GEO.municipios[k].nombre+'</b> (municipio completo) · '+(n?n.nom:'sin dato')+' ('+estadoCorto(ev)+')<br><span style="color:#5c6b62">Clic para ver la ficha</span>');
     if(!map.hasLayer(mk))mk.addTo(map);});
   MUNI_ORDER.forEach(k=>muniLayerById[k].setStyle({color:k===curMuni?(curUnit===curMuni?'#A4CD39':'#1c2b22'):'#6b7c72',weight:k===curMuni?(curUnit===curMuni?5:2.5):1.5,dashArray:k===curMuni?null:'4 4'}));}
 function updateMap(){updateMap0();const lg=document.getElementById('mapLegend');if(lg&&map)lg.insertAdjacentHTML('beforeend',comLegend());}
 function updateMap0(){if(!map)return;map.invalidateSize();fitIfVisible();
   document.getElementById('mapScaleSeg').style.display=(mapIdx==='cdd'||mapIdx==='tec'||mapIdx==='alerta')?'none':'inline-flex';styleSubs();
   const lg=document.getElementById('mapLegend');
-  if(mapIdx==='alerta'){const a=asOfO(curMuni,curSrc);
-    lg.innerHTML='<b style="color:#5c6b62">Nivel de alerta (semáforo SPEI-3 · '+SOURCES[curSrc].name+' · ventana '+ventanaTxt(3,a.y,a.m,a.d)+'):</b>'+
-      NIV_GOAL.map(n=>'<span><img class="siren" src="img/alerta_'+n.k+'.png" alt=""><i style="background:'+n.c+'"></i>'+n.nom+' <span style="color:#5c6b62">('+n.r.replace('SPEI-3 ','')+')</span></span>').join('')+
-      (estacionSeca(LAST_MONTH)?'<span style="color:#b9770e">⚠ Estación seca: la escala de 3 meses es referencial; vea SPEI a 6 o 12 meses.</span>':'')+
+  if(mapIdx==='alerta'){const e0=estadoVigente(curMuni,curSrc);
+    lg.innerHTML='<b style="color:#5c6b62">Nivel SAAT ('+(e0?e0.rector.txt+' · '+e0.rector.temp+' · '+baseTxt(e0):'—')+' · '+SOURCES[curSrc].name+'):</b>'+
+      NIV_GOAL.map(n=>'<span><img class="siren" src="img/alerta_'+n.k+'.png" alt=""><i style="background:'+n.c+'"></i>'+n.nom+' <span style="color:#5c6b62">('+n.r.replace('SPEI ','')+')</span></span>').join('')+
       '<span style="color:#5c6b62">Subcuencas vecinas con el mismo valor: puede ser SPEI estimado por ranking (ver su ficha).</span>'+
-      '<span><i style="background:#fff;border:3px solid #A4CD39"></i>Unidad seleccionada</span><span><i style="background:#fff;border:2px solid #1c2b22"></i>Límite municipal</span><span style="color:#5c6b62">Sirena sobre el mapa = nivel del municipio completo</span>';return;}
+      '<span><i style="background:#fff;border:3px solid #A4CD39"></i>Unidad seleccionada</span><span><i style="background:#fff;border:2px solid #1c2b22"></i>Límite municipal</span><span><i style="background:#fff;border:2px dashed #5c6b62"></i>Subcuenca &lt; 1.5 píxeles CHIRPS (baja confiabilidad)</span><span style="color:#5c6b62">Sirena sobre el mapa = nivel del municipio completo</span>';return;}
   if(mapIdx==='tec'){lg.innerHTML='<b style="color:#5c6b62">Nivel técnico (lluvia del ciclo y SPEI-3 de dos meses, CHIRPS):</b>'+NIVELES.map(n=>'<span><i style="background:'+n.c+'"></i>'+n.t.charAt(0)+n.t.slice(1).toLowerCase()+'</span>').join('')+'<span><i style="background:#d5dbd8"></i>Sin evaluar</span>'+
     '<span><i style="background:#fff;border:3px solid #A4CD39"></i>Unidad seleccionada</span><span><i style="background:#fff;border:2px solid #1c2b22"></i>Límite municipal</span>';return;}
   if(mapIdx==='cdd'){const cc=d=>cddClassify(d).color,a=asOfO(curMuni,curSrc);
     lg.innerHTML='<b style="color:#5c6b62">Racha seca actual (días consecutivos con P &lt; 1 mm al '+a.d+' '+MSHORT[a.m-1]+'):</b><span><i style="background:'+cc(0)+'"></i>0 · sin racha</span><span><i style="background:'+cc(1)+'"></i>1–4 leve</span><span><i style="background:'+cc(5)+'"></i>5–9 moderada</span><span><i style="background:'+cc(10)+'"></i>10–14 severa</span><span><i style="background:'+cc(15)+'"></i>≥ 15 extrema</span>'+
       (cddFueraTemporada(a.m)?'<span style="color:#b9770e">⚠ Estación seca (dic–mar): rachas largas esperadas; se muestran en gris</span>':'')+
       '<span style="color:#5c6b62">Los umbrales de días secos consecutivos solo aplican en la estación lluviosa (may–oct).</span>';}
-  else lg.innerHTML='<b style="color:#5c6b62">'+(mapScale===3?'Alerta SAAT ':'Umbrales SAAT · ')+mapIdxLabel()+':</b><span><i style="background:#7f8c8d"></i>Normal</span><span><i style="background:#58d68d"></i>Verde (≤ −1.0)</span><span><i style="background:#f39c12"></i>Amarilla (≤ −1.5)</span><span><i style="background:#e74c3c"></i>Roja (≤ −2.0)</span>';
+  else lg.innerHTML='<b style="color:#5c6b62">Umbrales SAAT aplicados a '+mapIdxLabel()+' (el nivel oficial está en «Nivel de alerta»):</b><span><i style="background:#7f8c8d"></i>Normal</span><span><i style="background:#58d68d"></i>Verde (≤ −1.0)</span><span><i style="background:#f39c12"></i>Amarilla (≤ −1.5)</span><span><i style="background:#e74c3c"></i>Roja (≤ −2.0)</span>';
   if(mapIdx!=='cdd'){const a=asOfO(curMuni,curSrc);lg.innerHTML+='<span style="color:#5c6b62">Ventana: '+ventanaTxt(mapScale,a.y,a.m,a.d)+' · '+SOURCES[curSrc].name+'</span>';}
-  if(mapIdx!=='cdd'&&mapScale===3&&estacionSeca(LAST_MONTH))lg.innerHTML+='<span style="color:#b9770e">⚠ Estación seca: a 3 meses es referencial; use 6 o 12 meses.</span>';
+  if(mapIdx!=='cdd'&&mapIdx!=='tec'&&mapScale===3&&estacionSeca(LAST_MONTH))lg.innerHTML+='<span style="color:#b9770e">⚠ Estación seca: a 3 meses es referencial; el semáforo SAAT usa 6 y 12 meses.</span>';
   lg.innerHTML+='<span><i style="background:#fff;border:3px solid #A4CD39"></i>Unidad seleccionada</span><span><i style="background:#fff;border:2px solid #1c2b22"></i>Límite municipal</span>';}
 
 /* ---- v6: ficha emergente de una subcuenca o municipio ---- */
-function fichaHTML(id){const u=UNITS[id],m=GEO.municipios[u.muni],r=unitNow(id,curSrc),a=alertOf(r.spei),n=nivGoal(a.t),t=tecOf(id),sub=u.tipo==='subcuenca';
+function fichaHTML(id){const u=UNITS[id],m=GEO.municipios[u.muni],r=unitNow(id,curSrc),ev=estadoVigente(id,curSrc),a=ev?ev.al:alertOf(null),n=nivGoal(a.t),t=tecOf(id),sub=u.tipo==='subcuenca';
   const row=(k,v)=>'<tr><td>'+k+'</td><td><b>'+v+'</b></td></tr>',z=(ix,sc)=>fmt(idxOf(id,r,ix,sc));
   return '<div class="ppop"><div class="ph"><img src="'+sirenSrc(a.t)+'" alt=""><div><b>'+(sub?u.short+' ('+id+')':m.nombre+' · '+m.depto)+'</b>'+
     '<small>'+(sub?'Subcuenca · '+u.area.toFixed(1)+' km² · '+u.pctIn.toFixed(0)+'% dentro de '+m.nombre:'Municipio completo · '+u.area.toFixed(1)+' km² · '+subsOf(u.muni).length+' subcuencas')+'</small></div></div>'+
     '<span class="pill" style="background:'+a.c+'">'+(n?n.nom.toUpperCase():'SIN DATO')+'</span> <span style="font-size:.72rem;color:#5c6b62">'+SOURCES[curSrc].name+' al '+r.asof.d+' '+MSHORT[r.asof.m-1]+'</span>'+(isReal(id,curSrc)?'':' <span class="tag">(valores demostrativos: sin datos de esta fuente)</span>')+
-    '<table style="margin-top:6px">'+row('SPEI 3 · 6 · 12 meses',z('spei',3)+' · '+z('spei',6)+' · '+z('spei',12))+(function(e){return e?row('SPEI-3',rankTxt(e,3,r.asof,false)):'';})(empOf(id,r,3))+row('SPI 3 · 6 · 12 meses',z('spi',3)+' · '+z('spi',6)+' · '+z('spi',12))+
+    '<table style="margin-top:6px">'+row('Nivel SAAT',zsTxt(ev)+' · '+baseTxt(ev))+(ev&&ev.emp?row('SPEI-'+ev.esc,rankTxt(ev.emp,ev.esc,ev.asof,false)):'')+row('SPEI 3 · 6 · 12 meses',z('spei',3)+' · '+z('spei',6)+' · '+z('spei',12))+(function(e){return e?row('SPEI-3',rankTxt(e,3,r.asof,false)):'';})(empOf(id,r,3))+(bajaConfiabilidad(id)?row('Confiabilidad','◌ baja: menor que 1.5 píxeles CHIRPS'):'')+row('SPI 3 · 6 · 12 meses',z('spi',3)+' · '+z('spi',6)+' · '+z('spi',12))+
     row('Racha seca actual · máx. abr–nov',cddTxt(cddOf(id,r,'cddAct'))+' · '+cddTxt(cddOf(id,r,'cddTemp')))+
     row('Nivel técnico (CHIRPS)',t?nivPill(t.n):'—')+(sub?'':row('Subcuencas cubren',m.cobertura_subcuencas_pct+'% del municipio'))+'</table>'+
     '<div class="pbtn"><button class="btn" data-go="inicio">Resumen</button><button class="btn lime" data-go="indices">Índices</button><button class="btn lime" data-go="umbrales">Umbrales</button><button class="btn lime" data-go="historial">Historial</button></div></div>';}

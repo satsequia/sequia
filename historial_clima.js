@@ -46,7 +46,7 @@ const kind=()=>HS.idx==='cdd'?'cdd':HS.idx==='p'?'p':'z';
 const meets=(v,thr)=>{if(v===null||v===undefined)return false;if(thr===null)return true;return kind()==='cdd'?v>=thr:v<=thr;};
 const idxName=()=>HS.idx==='cdd'?'Racha seca mensual (CDD)':HS.idx==='p'?'Lluvia (% de la normal)':HS.idx.toUpperCase()+'-'+HS.scale;
 function colorOf(v){if(v===null||v===undefined)return null;const k=kind();
-  if(k==='z')return I.classify(v).color;
+  if(k==='z'){const c=I.classify(v).cls,e=ESCALA.find(x=>x.cls===c);return e?e.color:colZ(v);}   // v9.2: paleta única (nivel SAAT)
   if(k==='cdd')return v>=15?'#c0392b':v>=10?'#e74c3c':v>=5?'#f39c12':'#cfe3cf';
   return v<=25?'#c0392b':v<=50?'#e74c3c':v<=75?'#f39c12':v<125?'#b8c2bd':v<150?'#58d68d':'#3498db';}
 function catOf(v){if(v===null||v===undefined)return '';const k=kind();

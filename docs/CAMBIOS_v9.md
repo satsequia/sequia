@@ -62,3 +62,32 @@ porque en la estación seca los gráficos se ven vacíos.
 No se incluyó la comparación pluviómetro vs. CHIRPS ni el acumulado frente a los umbrales del ciclo: con datos de prueba
 generados desde CHIRPS no tienen sentido, y los umbrales están en mm de CHIRPS. Quedan para cuando lleguen los datos reales.
 Archivos: `pluviometros.js`, `index.html`, `docs/CAMBIOS_v9.md`.
+
+## v9.2 (2026-12-08) — semáforo SAAT por temporada
+Motivo: con datos al 5-dic-2026 Cabañas aparecía en «Condiciones normales» (SPEI-3 −0.80) aunque la postrera tuvo 473 mm frente a
+920 normales (−49 %), el nivel técnico estaba en ROJA y el SPEI-6/12 en −2.5. Diagnóstico (verificado con el motor y los datos en línea):
+- En la estación seca el SPEI-3 compara poca lluvia; la log-logística no pasa el control de calidad y el valor sale del **ranking**
+  (Gringorten, 31 años): solo admite valores fijos (1.º −2.10 … 7.º −0.80) y la alerta roja solo es posible si el año es el más seco.
+- La ventana del SPEI-k al día D son los meses completos anteriores más el mes en curso hasta D: **el día 1 de cada mes la ventana de
+  3 meses deja fuera un mes completo**. Cabañas: 30-nov (1 sep–30 nov) −1.64 (2.º/31) → 1-dic (1 oct–1 dic) −1.05 → 3-dic −0.92 → 5-dic −0.80.
+- El texto de Alertas atribuía el semáforo SPEI-3 al Manual de bolsillo, que en realidad activa la alerta con 3 de 4 indicadores locales.
+
+Cambios (propuesta técnica de la consultoría, pendiente de validación en el taller del 18-dic):
+1. **Indicador que rige el nivel según la temporada** (`ingest/estado_saat.js`, nuevo): may–oct SPEI-3; nov–mar el más seco de SPEI-6 y
+   SPEI-12 (sus ventanas incluyen la postrera); abril SPEI-12. Umbrales sin cambio (−1.0 / −1.5 / −2.0). En Inicio, en la estación seca, el
+   SPEI-3 pasa a una tarjeta «corto plazo · referencial» sin color de alerta.
+2. **Estabilidad y ranking**: nivel vigente al **cierre de la última década** (días 10, 20 y fin de mes); el cálculo diario se muestra como
+   provisional. El SPEI por ranking muestra el **percentil** («ranking 7.º/31 · p21») y la advertencia de valores fijos.
+3. **Paleta única** = colores del nivel SAAT en tarjetas, gráficos, tabla, escala OMM e historial. La categoría McKee queda como texto.
+   La señal temprana se marca con borde dorado (antes un relleno parecido a la alerta amarilla).
+4. **Municipio y subcuencas**: barra con el % del área municipal en cada nivel (ponderado por el área dentro del municipio) en Inicio y
+   Alertas; nota de que el valor municipal no es el conteo de subcuencas; marca ◌ (y borde punteado en el mapa) para subcuencas con
+   menos de 1.5 píxeles CHIRPS efectivos.
+5. **Atribución corregida**: nombres, íconos y significado de los niveles = Manual de bolsillo; criterio SPEI = propuesta de la consultoría.
+También: boletines y aviso con el mismo nivel; `ingest/resumen.js` guarda `dec` (SPEI 3/6/12 al cierre de década) para que el mapa y las
+alertas no tengan que leer cada serie. Hasta la primera corrida de la ingesta con la v9.2, las unidades no abiertas se muestran con el
+cálculo diario (marcado «cálculo diario»). Nuevo: `ingest/estado_saat.js`. Modificados: `index.html`, `app.js`, `boletines.js`,
+`historial_clima.js`, `ingest/resumen.js`, `README.md`, `docs/CAMBIOS_v9.md`. No cambian el motor de índices, los umbrales, el nivel técnico
+ni las reglas de Firestore.
+Pendiente para después del taller (no incluido): ventana móvil de 3 meses (90 días) en lugar de meses calendario, que eliminaría el salto
+del día 1 desde el motor; requiere revalidar el motor y los umbrales del Bloque 2/3.

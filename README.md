@@ -1,5 +1,9 @@
-# SAAT Sequías **v9** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
+# SAAT Sequías **v9.2** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
 
+> **v9.2 (2026-12-08) — semáforo SAAT por temporada.** SPEI-3 de mayo a octubre; de noviembre a marzo el más seco de SPEI-6 y
+> SPEI-12; en abril SPEI-12; nivel vigente al cierre de cada década (`ingest/estado_saat.js`). Paleta única, ranking con percentil y área
+> municipal por nivel. Propuesta pendiente de validación. Detalle en `docs/CAMBIOS_v9.md`.
+>
 > **v9 (2026-12-07) — pluviómetros comunitarios.** Pestaña 🌧️ Pluviómetros (`pluviometros.js`, `data/pluvio_prueba.js`):
 > registro manual de 6 a 6 en vivo (Firestore `v9_pluvio_prueba`, requiere publicar `firestore.rules`), días secos y péntadas
 > por pluviómetro y consolidado mensual (PDF/JPG/CSV). Red de PRUEBA con datos inventados para la capacitación. Detalle en `docs/CAMBIOS_v9.md`.

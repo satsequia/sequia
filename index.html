@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SAAT Sequías v9.1 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
+<title>SAAT Sequías v9.2 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
 <!-- v8: Jost (geométrica, en la línea del Manual de bolsillo) para los boletines -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,6 +52,13 @@
   .status-card .lab{font-size:.78rem;opacity:.9;text-transform:uppercase;letter-spacing:.5px}
   .status-card .big{font-size:1.9rem;font-weight:800;margin:4px 0;line-height:1}
   .status-card .spi{font-size:.95rem;font-weight:600;opacity:.95}
+  /* v9.2: tarjeta referencial (SPEI-3 en estación seca) y barra de área por nivel */
+  .status-card.ref{background:#fff!important;color:var(--ink,#1c2b22);border:2px dashed #b8c2bd}
+  .status-card.ref .big{font-size:1.5rem;color:#5c6b62}
+  .areabar{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--line,#dde3dd);margin-top:4px}
+  .areabar i{display:block;height:100%}
+  .arealeg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.74rem;color:#5c6b62;margin-top:4px}
+  .arealeg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid #0001}
   .kpi{background:linear-gradient(135deg,#fff,#f3f9ee);border:1px solid var(--line);border-left:4px solid var(--lime);border-radius:12px;padding:14px 16px}
   .kpi .n{font-size:1.5rem;font-weight:800;color:var(--green);line-height:1}
   .kpi .l{font-size:.76rem;color:var(--muted);margin-top:4px}
@@ -333,7 +340,7 @@
 <header>
   <div class="head-in">
     <img src="img/logo_goal_blanco.svg" alt="GOAL" class="lg-goal"><img src="img/logo_irlanda_blanco.png" alt="Government of Ireland · International Development Programme" class="lg-irl">
-    <div class="ti">SAAT Sequías · v9.1<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
+    <div class="ti">SAAT Sequías · v9.2<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
   </div>
   <div class="lime-bar"></div>
 </header>
@@ -380,15 +387,16 @@
     <div class="vs" id="inicioSub">—</div>
     <div class="grid g2">
       <div class="status-card" id="statusSpei" style="background:var(--normal)">
-        <div class="lab">Estado actual · SPEI-3 (incluye evapotranspiración)</div>
+        <div class="lab" id="speiLab">Nivel SAAT</div>
         <div class="big" id="speiLabel">—</div>
         <div class="spi" id="speiVal">SPEI-3: —</div>
         <div id="speiEmp" style="font-size:.76rem;opacity:.95;margin-top:6px;line-height:1.4"></div>
       </div>
       <div class="status-card" id="statusSpi" style="background:var(--normal)">
-        <div class="lab">Contraste · SPI-3 (solo lluvia)</div>
+        <div class="lab" id="spiLab">Contraste · SPI-3 (solo lluvia)</div>
         <div class="big" id="spiLabel">—</div>
         <div class="spi" id="spiValTxt">SPI-3: —</div>
+        <div id="spiEmp" style="font-size:.76rem;opacity:.95;margin-top:6px;line-height:1.4"></div>
       </div>
     </div>
     <div class="grid g3" style="margin-top:14px">
@@ -397,6 +405,8 @@
       <div class="kpi"><div class="n"><span id="kpiCdd">—</span> <span class="nmm" style="color:var(--green)">días</span></div><div class="l" id="kpiCddLbl">Racha seca actual (días secos consecutivos)</div><div class="l2" id="kpiCddSub"></div></div>
       <div class="kpi"><div class="n" id="kpiBelow">—</div><div class="l">Meses completos bajo lo normal</div></div>
     </div>
+    <!-- v9.2: área del municipio por nivel / confiabilidad de la subcuenca -->
+    <div id="areaNiv"></div>
     <!-- v5: nivel técnico por umbrales de ciclo (umbrales_ui.js) -->
     <div class="card" id="tecInicio" style="margin-top:16px;border-left:4px solid var(--lime)"></div>
   </section>
@@ -404,7 +414,7 @@
   <!-- MAPA -->
   <section class="view" id="mapa">
     <h2 class="vh">Mapa y subcuencas · <span class="mName">—</span></h2>
-    <div class="vs">Subcuencas coloreadas por el nivel de alerta (SPEI-3), el índice y la escala elegidos (6 y 12 meses =
+    <div class="vs">Subcuencas coloreadas por el nivel SAAT vigente (SPEI-3 de mayo a octubre; SPEI-6/12 en la estación seca), el índice y la escala elegidos (6 y 12 meses =
     sequía acumulada, mismos umbrales) o el nivel técnico · fuente <b class="sName">CHIRPS</b>. Clic en una subcuenca para
     abrir su ficha y analizarla.</div>
     <div class="card">
@@ -605,19 +615,24 @@
   <!-- ALERTAS -->
   <section class="view" id="alertas">
     <h2 class="vh">Alertas · <span class="sName">CHIRPS</span> · <span id="alAsof">—</span></h2>
-    <div class="vs">Niveles de alerta del Manual de bolsillo SAAT (GOAL). El nivel de cada unidad sale del <b>semáforo SPEI-3</b>
-    (diario); el <b>nivel técnico</b> por umbrales de ciclo se muestra aparte. La declaratoria corresponde al CODEM.
-    Los umbrales de racha seca solo aplican en la estación lluviosa (may–oct).</div>
+    <div class="vs">Nombres, íconos y significado de los niveles: Manual de bolsillo SAAT (GOAL). <b>Criterio de activación: propuesta técnica de
+    la consultoría, pendiente de validación</b> (el Manual activa la alerta con 3 de 4 indicadores locales: pronóstico de El Niño, días secos
+    consecutivos, péntadas con poca lluvia y humedad del suelo). El nivel de cada unidad sale del <b>semáforo SAAT por temporada</b>: SPEI-3 de
+    mayo a octubre; de noviembre a marzo, el más seco de SPEI-6 y SPEI-12; en abril, SPEI-12. Se fija al <b>cierre de cada década</b> (días 10, 20
+    y fin de mes) para que no cambie de un día a otro. <span id="alRector"></span> El <b>nivel técnico</b> por umbrales de ciclo se muestra aparte.
+    La declaratoria corresponde al CODEM. Los umbrales de racha seca solo aplican en la estación lluviosa (may–oct).</div>
     <div class="niv-grid" id="nivGrid"></div>
     <h3 class="sec" style="margin-top:20px">Municipios</h3>
     <div class="mcards" id="muniCards"></div>
     <!-- v7: señales tempranas y escalas de 3, 6 y 12 meses -->
     <h3 class="sec" style="margin-top:20px">Señales tempranas y sequía acumulada</h3>
-    <div class="vs" style="margin-bottom:8px">Para anticipar la alerta: unidades con <b>señal temprana</b> (SPEI-3 entre −0.5 y −1.0, seco incipiente)
-    y lectura del SPEI a 6 y 12 meses (sequía acumulada, que afecta fuentes de agua y reservas del suelo).</div>
+    <div class="vs" style="margin-bottom:8px">Para anticipar la alerta: unidades con <b>señal temprana</b> (índice que rige el nivel entre −0.5 y −1.0, seco
+    incipiente; en los chips se marca con <b>borde dorado</b>, no con relleno, para no confundirla con la alerta amarilla) y unidades donde la escala de 3 meses
+    y la sequía acumulada (6 y 12 meses) dicen cosas distintas.</div>
     <div class="card" id="senalBox"></div>
     <h3 class="sec" style="margin-top:20px">Desglose por municipio y subcuenca</h3>
-    <div class="vs" style="margin-bottom:8px">SPEI-3 con SPI-3 y racha seca de contexto. Despliega cada municipio para ver sus subcuencas; clic en una para analizarla.</div>
+    <div class="vs" style="margin-bottom:8px">Nivel SAAT vigente con SPEI-3, SPI-3 y racha seca de contexto. ◌ = subcuenca menor que 1.5 píxeles CHIRPS (baja confiabilidad
+    individual). Despliega cada municipio para ver sus subcuencas; clic en una para analizarla.</div>
     <div class="card"><div id="alertList"></div></div>
   </section>
 
@@ -823,7 +838,32 @@
 
   <section class="view" id="metodologia">
     <h2 class="vh">Metodología</h2>
-    <div class="vs">Índices validados (2026-09-14) + unidades de análisis por polígono (v3, 2026-09-30) + historial y clima de referencia (v4, 2026-11-05) + umbrales por ciclo y nivel técnico (v5, 2026-11-15) + reorganización y alertas GOAL (v6, 2026-11-23) + umbrales mes a mes, señal temprana y comunidades (v7, 2026-12-07) + módulo de boletines (v8, 2026-12-07) + pluviómetros comunitarios (v9, 2026-12-07).</div>
+    <div class="vs">Índices validados (2026-09-14) + unidades de análisis por polígono (v3, 2026-09-30) + historial y clima de referencia (v4, 2026-11-05) + umbrales por ciclo y nivel técnico (v5, 2026-11-15) + reorganización y alertas GOAL (v6, 2026-11-23) + umbrales mes a mes, señal temprana y comunidades (v7, 2026-12-07) + módulo de boletines (v8, 2026-12-07) + pluviómetros comunitarios (v9, 2026-12-07) + semáforo SAAT por temporada (v9.2, 2026-12-08).</div>
+    <div class="card" id="semaforoTemporada">
+      <h3 class="sec">Semáforo SAAT por temporada (v9.2) · propuesta de la consultoría, pendiente de validación</h3>
+      <p class="par"><b>Origen.</b> Los nombres, íconos y significado de los niveles (sin alerta, verde, amarilla, roja) son los del Manual de bolsillo
+      SAAT de GOAL. El criterio de activación con el SPEI <b>no está en el Manual</b> —que usa 3 de 4 indicadores locales: pronóstico de El Niño, días
+      secos consecutivos, péntadas con poca lluvia y humedad del suelo—: es una propuesta técnica de la consultoría que se validará en el taller con
+      los municipios.</p>
+      <p class="par"><b>Indicador que rige el nivel según la fecha del dato.</b> De <b>mayo a octubre</b>, el <b>SPEI-3</b>: la lluvia de los últimos tres
+      meses es la que define primera y postrera. De <b>noviembre a marzo</b>, el <b>más seco entre SPEI-6 y SPEI-12</b>, cuyas ventanas todavía
+      incluyen la postrera (agosto–octubre). En <b>abril</b>, el <b>SPEI-12</b>, porque la ventana del SPEI-6 (noviembre–abril) ya no incluye la
+      estación lluviosa. Umbrales iguales para todas las escalas: verde ≤ −1.0 · amarilla ≤ −1.5 · roja ≤ −2.0.</p>
+      <p class="par"><b>Por qué.</b> En la estación seca la lluvia normal es casi nula: el SPEI-3 compara cantidades pequeñas, sale con frecuencia del
+      ranking de años y no conserva el déficit de la estación lluviosa. Hasta la v9.1 eso hacía que un municipio apareciera en «condiciones
+      normales» después de una postrera con la mitad de la lluvia normal. Desde la v9.2 el SPEI-3 se sigue mostrando en la estación seca, pero como dato
+      de corto plazo <b>referencial</b>, en una tarjeta sin color de alerta.</p>
+      <p class="par"><b>Estabilidad.</b> El nivel <b>vigente</b> se calcula al <b>cierre de la última década</b> con dato (días 10, 20 y último del mes);
+      entre cierres, la app muestra el cálculo diario como provisional. Así el nivel no cambia de un día a otro por la llegada del CHIRPS preliminar
+      ni por el salto de la ventana: el SPI/SPEI-k del día D usa los meses completos anteriores más el mes en curso hasta el día D, de modo que el día 1
+      de cada mes la ventana de 3 meses deja fuera un mes completo (por ejemplo, el 30 de noviembre cubre 1 sep–30 nov y el 1 de diciembre, 1 oct–1 dic).</p>
+      <p class="par"><b>Municipio y subcuencas.</b> El nivel del municipio completo se calcula con la lluvia promedio de todo su polígono; no es el
+      promedio ni el conteo de las subcuencas. Por eso la app muestra además qué <b>porcentaje del área municipal</b> está en cada nivel, ponderado por
+      el área de cada subcuenca dentro del municipio. Las subcuencas menores que 1.5 píxeles CHIRPS efectivos (◌, borde punteado en el mapa) tienen
+      baja confiabilidad individual.</p>
+      <p class="par"><b>Colores.</b> Una sola paleta en toda la app: la del nivel SAAT. La categoría de McKee (sequía moderada, severa, extrema) se
+      muestra solo como texto y equivale a alerta verde, amarilla y roja. La señal temprana se marca con borde dorado.</p>
+    </div>
     <div class="card">
       <h3 class="sec">Umbrales mes a mes y señal temprana (v7)</h3>
       <p class="par">A pedido de GOAL, cada mes de la estación lluviosa se compara también con su propio umbral: la lluvia de ese mes
@@ -833,9 +873,10 @@
       lluvia normal es casi nula, por lo que esos meses solo se muestran como información.</p>
       <p class="par"><b>SPEI por ranking.</b> Cuando la curva log-logística no ajusta a la referencia (frecuente de noviembre a
       abril), el SPEI se estima con el ranking del año evaluado entre los 30 años de 1991–2020 (distribución empírica de
-      Gringorten). Con 31 valores el ranking solo admite resultados fijos (1.º −2.10, 2.º −1.64, 3.º −1.39, 4.º −1.20, 5.º −1.05…),
-      por lo que subcuencas vecinas con el mismo puesto muestran el mismo SPEI aunque su lluvia difiera. Desde la v7 la app
-      lo indica con el puesto y los años más secos («ranking 2.º/31»). No cambia ningún valor; en la estación lluviosa casi
+      Gringorten). Con 31 valores el ranking solo admite resultados fijos (1.º −2.10, 2.º −1.64, 3.º −1.39, 4.º −1.20, 5.º −1.05,
+      6.º −0.92, 7.º −0.80…), por lo que subcuencas vecinas con el mismo puesto muestran el mismo SPEI aunque su lluvia difiera, y la
+      alerta roja (≤ −2.0) solo es posible si el año evaluado es el más seco de los 31. Desde la v7 la app lo indica con el puesto y los
+      años más secos y, desde la v9.2, con el percentil («ranking 7.º/31 · p21»). No cambia ningún valor; en la estación lluviosa casi
       siempre se usa la curva.</p>
       <p class="par"><b>Días secos consecutivos.</b> Sus umbrales solo aplican en la estación lluviosa (mayo–octubre); fuera de ella, las
       rachas largas sin lluvia son normales y no se interpretan como alerta.</p>
@@ -890,7 +931,7 @@
       está ligado a un único método de PET; Penman-Monteith (FAO-56) es un refinamiento posible.</p>
       <p class="par"><b>CDD</b> — Días Secos Consecutivos (OMM/ETCCDI, índice #16): máximo de días consecutivos con
       precipitación &lt; 1 mm. Como indicador de alerta solo se interpreta en la estación lluviosa (mayo–octubre).</p>
-      <h3 class="sec" style="margin-top:14px">Umbrales de alerta (McKee 1993 — idénticos para SPI y SPEI)</h3>
+      <h3 class="sec" style="margin-top:14px">Umbrales de alerta (McKee 1993 — idénticos para SPI y SPEI; el índice que rige depende de la temporada, ver v9.2)</h3>
       <table class="meth"><thead><tr><th>Valor del índice</th><th>Categoría</th><th>Alerta SAAT</th></tr></thead>
       <tbody>
         <tr><td>≥ 2.0</td><td>Extremadamente húmedo</td><td>—</td></tr>
@@ -912,7 +953,14 @@
       (2010, J. Climate); spei.csic.es; Climate Data Guide (UCAR); ETCCDI/climdex (índice CDD).</p>
     </div>
     <div class="card" id="novedades">
-      <h3 class="sec">Novedades de la v9</h3>
+      <h3 class="sec">Novedades de la v9.2</h3>
+      <p class="par"><b>Semáforo SAAT por temporada</b> (propuesta de la consultoría, pendiente de validación): SPEI-3 de mayo a octubre; de noviembre a
+      marzo, el más seco de SPEI-6 y SPEI-12; en abril, SPEI-12. Nivel <b>vigente al cierre de cada década</b> (días 10, 20 y fin de mes) con el cálculo
+      diario como provisional. En la estación seca, Inicio muestra el SPEI-3 en una tarjeta referencial sin color de alerta. SPEI por ranking con su
+      <b>percentil</b>. <b>Una sola paleta</b> (la del nivel SAAT) en tarjetas, gráficos, tabla y escala OMM. <b>Área del municipio por nivel</b>
+      (ponderada por área) en Inicio y Alertas, y marca ◌ de baja confiabilidad para subcuencas menores que 1.5 píxeles CHIRPS. Texto de Alertas
+      corregido: el criterio SPEI no proviene del Manual de bolsillo. Los boletines usan el mismo nivel.</p>
+      <h3 class="sec" style="margin-top:12px">Novedades de la v9</h3>
       <p class="par">Nueva pestaña <b>🌧️ Pluviómetros</b>: registro manual de la lluvia de los pluviómetros comunitarios (lectura de 6:00 a 6:00),
       que se guarda en la base de datos y aparece en vivo en todas las pantallas abiertas; estado de la red con los indicadores 4 (días secos
       consecutivos) y 5 (péntadas con menos de 10 mm) de la matriz de decisión; mapa de la red; y <b>consolidado mensual</b> por municipio en
@@ -983,7 +1031,7 @@
     <span class="partner-txt">Proyecto ICSP<small>Irish Aid</small></span>
     <span class="partner-txt">Corredor Seco<small>Honduras</small></span>
   </div>
-  <div class="foot-legal">SAAT Sequías v9 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Consultoría HN-M26-53765 · Datos: CHIRPS · NASA POWER · IMERG ·
+  <div class="foot-legal">SAAT Sequías v9.2 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Consultoría HN-M26-53765 · Datos: CHIRPS · NASA POWER · IMERG ·
   Límites y subcuencas: SIG del proyecto · M.Sc. Roberto Elías Granados Chahín</div>
 </footer>
 
@@ -998,6 +1046,7 @@
 <!-- v5: umbrales por ciclo (Bloque 3) y nivel técnico (compartido con ingest/resumen.js) -->
 <script src="data/umbrales.js"></script>
 <script src="ingest/umbrales_motor.js"></script>
+<script src="ingest/estado_saat.js"></script>
 <!-- v4: clima de referencia (Bloque 1) y canícula/estación por año (Bloque 2), estáticos -->
 <script src="data/clima_ref.js"></script>
 <script src="data/canicula_hist.js"></script>
