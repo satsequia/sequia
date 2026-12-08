@@ -1,13 +1,22 @@
-SAAT Sequías v7 — Sistema de Alerta y Acciones Tempranas ante Sequías (7-dic-2026)
-Umbrales mes a mes, señal temprana (SPI −0.5), SPEI por ranking indicado con su puesto, señales tempranas y SPEI-6/12 en Alertas, comunidades
-priorizadas de GOAL en el Mapa, nombre y logos del Manual de bolsillo. Detalle en lote_1_app/docs/CAMBIOS_v7.md.
+SAAT Sequías · v9 (pluviómetros comunitarios · red de prueba para la capacitación)
 
-Parte de la v6 publicada: solo contiene los archivos que cambian o son nuevos (15).
-Subir al repositorio satsequia/sequia (Add file > Upload files), respetando las carpetas:
-  lote_1_app/  -> raíz del repositorio (index.html, app.js, umbrales_ui.js, historial_clima.js, README.md, img/, ingest/, data/, docs/)
-No cambia el workflow (.github/workflows) ni Firestore ni sus reglas.
-Opcional: Actions > "Ingesta diaria SAAT v3 (Firestore)" > Run workflow, para que el resumen incluya ya el puesto del
-SPEI por ranking en todas las unidades (chip «ranking 2.º/31» en Alertas). Si no, se llena en la corrida de la noche.
-Recargar la web con Ctrl+F5.
+PASO 1 — Subir a GitHub (satsequia/sequia, rama main), reemplazando o agregando:
+  index.html
+  app.js
+  pluviometros.js          (nuevo)
+  firestore.rules
+  README.md
+  data/pluvio_prueba.js    (nuevo)
+  docs/CAMBIOS_v9.md       (nuevo)
 
-Los umbrales, la señal temprana y la regla de alerta siguen siendo una PROPUESTA pendiente de validación (taller del 18-dic).
+PASO 2 — Publicar las reglas de Firestore (SIN ESTO NO HAY REGISTRO EN VIVO):
+  1. Entrar a https://console.firebase.google.com  → proyecto satsequia-3b2a9
+  2. Firestore Database → pestaña «Reglas»
+  3. Borrar todo el texto y pegar el contenido completo de firestore.rules
+  4. Botón «Publicar»
+  Las reglas anteriores (v3, municipios, config) se conservan; solo se agrega la colección v9_pluvio_prueba.
+
+PASO 3 — Abrir la app, Ctrl+F5, pestaña 🌧️ Pluviómetros:
+  la franja debe decir «EN VIVO». Si dice «SOLO EN ESTE NAVEGADOR», las reglas no se publicaron.
+
+Después del taller: la colección v9_pluvio_prueba se puede vaciar desde la consola de Firebase.

@@ -1,5 +1,9 @@
-# SAAT Sequías **v8** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
+# SAAT Sequías **v9** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
 
+> **v9 (2026-12-07) — pluviómetros comunitarios.** Pestaña 🌧️ Pluviómetros (`pluviometros.js`, `data/pluvio_prueba.js`):
+> registro manual de 6 a 6 en vivo (Firestore `v9_pluvio_prueba`, requiere publicar `firestore.rules`), días secos y péntadas
+> por pluviómetro y consolidado mensual (PDF/JPG/CSV). Red de PRUEBA con datos inventados para la capacitación. Detalle en `docs/CAMBIOS_v9.md`.
+>
 > **v8 (2026-12-07) — módulo de boletines.** Pestaña 📄 Boletines (`boletines.js`): boletín mensual por municipio (2 págs.) y
 > aviso de nivel de alerta (1 pág.) en tamaño carta, con la línea gráfica del Manual de bolsillo SAAT de GOAL; descarga en PDF
 > y JPG. Detalle en `docs/CAMBIOS_v8.md`.

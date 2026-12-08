@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SAAT Sequías v8 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
+<title>SAAT Sequías v9 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
 <!-- v8: Jost (geométrica, en la línea del Manual de bolsillo) para los boletines -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -188,6 +188,43 @@
   .ppop{min-width:270px}
   .ppop td+td{white-space:nowrap}
   .ppop.pcom{width:300px}.ppop.pcom table{width:100%;table-layout:fixed}.ppop.pcom td:first-child{width:42%}.ppop.pcom td+td{white-space:normal;overflow-wrap:anywhere}   /* v7: ficha de comunidad sin desbordes */
+  /* ===== v9 · Pluviómetros comunitarios ===== */
+  .pv-modo{font-size:.8rem;font-weight:600;border-radius:10px;padding:8px 12px;margin-bottom:12px;background:#eef2ec;color:#3d4b42}
+  .pv-modo.vivo{background:#e3f4e1;color:#14532d;border:1px solid #a9d8a4}
+  .pv-modo.local{background:#fff8e6;color:#6b4e00;border:1px solid #f5d98b}
+  .pv-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1e8449;margin-right:4px;animation:pvpulse 1.6s infinite}
+  @keyframes pvpulse{0%{box-shadow:0 0 0 0 rgba(30,132,73,.6)}70%{box-shadow:0 0 0 8px rgba(30,132,73,0)}100%{box-shadow:0 0 0 0 rgba(30,132,73,0)}}
+  .pv-grid{display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,1.15fr);gap:16px}
+  @media(max-width:820px){.pv-grid{grid-template-columns:1fr}}
+  .pv-form label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin:8px 0 3px}
+  .pv-form input,.pv-form select{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff}
+  .pv-form input[type=checkbox]{width:auto;margin-right:6px}
+  .pv-form .pv-row{display:flex;gap:8px;align-items:center}
+  .pv-form input#pvMm{font-size:1.25rem;font-weight:700;max-width:150px}
+  .pv-finfo{font-size:.78rem;color:#3d4b42;margin-top:5px;line-height:1.4}
+  .pv-msg{font-size:.84rem;margin-top:10px;border-radius:8px;padding:0}
+  .pv-msg.ok{background:#e3f4e1;color:#14532d;padding:8px 10px}.pv-msg.err{background:#fdecea;color:#922b21;padding:8px 10px}
+  #pvMap{height:330px;border-radius:12px;border:1px solid var(--line)}
+  .pv-lbl{font-size:10px;font-weight:800;color:#1c2b22;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+  .pv-ico{font-size:17px;line-height:22px;text-align:center;background:#fff;border:2px solid #1f5f99;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .pv-chip{display:inline-block;font-size:.74rem;font-weight:700;border-radius:10px;padding:2px 9px;white-space:nowrap}
+  .pv-mut{font-size:.72rem;color:var(--muted);font-weight:400}
+  .btn.pv-mini{padding:5px 10px;font-size:.74rem}
+  #pvTabla td,#pvTabla th{padding:6px 8px;font-size:.82rem;vertical-align:top}
+  .pv-rec{width:100%;border-collapse:collapse;font-size:.82rem}.pv-rec td{padding:5px 6px;border-bottom:1px solid var(--line)}
+  .pv-rec tr.pv-new td{background:#fff3c4;transition:background 2s}
+  #pvPrev{overflow:hidden;background:#d9ded6;border-radius:12px;padding:4px;margin-top:12px}
+  .pv-page .pv-tbl{font-size:10px}.pv-page .pv-tbl th{white-space:normal;vertical-align:bottom;line-height:1.15}
+  .pv-page .pv-tbl td{padding:1px 6px;line-height:1.2}
+  .pv-page.c1 .pv-tbl td{padding:0 6px;line-height:1.12}.pv-page.c1 .pv-tbl{font-size:9.6px}
+  .pv-th2{font-weight:500;font-size:8.5px;color:#4b5a4d;margin-top:1px}
+  .pv-dw{font-size:8.5px;color:#7a877c}
+  .pv-page td.pv-llu,.pv-notas .pv-llu{background:#dff0d8;color:#14532d;font-weight:600}
+  .pv-page td.pv-sd{color:#b03a2e}
+  .pv-page .pv-ing,.pv-notas .pv-ing{text-decoration:underline;text-decoration-thickness:1.5px}
+  .pv-page tr.pv-sum td{background:#f5f8f0;border-top:1px solid #c9d6bd;font-size:10px;padding:2px 6px}
+  .pv-notas{font-size:9.6px;color:#3d4b42;line-height:1.35;margin-top:7px}
+  .pv-firmas{display:flex;gap:40px;margin-top:22px;font-size:9.6px;color:#4b5a4d}.pv-firmas div{flex:1;border-top:1px solid #8c9a8e;padding-top:3px}
   /* ===== v8 · Boletines (línea gráfica del Manual de bolsillo SAAT de GOAL) ===== */
   .bol-ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
   .bol-ctrl label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-bottom:4px}
@@ -281,7 +318,7 @@
 <header>
   <div class="head-in">
     <img src="img/logo_goal_blanco.svg" alt="GOAL" class="lg-goal"><img src="img/logo_irlanda_blanco.png" alt="Government of Ireland · International Development Programme" class="lg-irl">
-    <div class="ti">SAAT Sequías · v8<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
+    <div class="ti">SAAT Sequías · v9<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
   </div>
   <div class="lime-bar"></div>
 </header>
@@ -295,6 +332,7 @@
   <button data-v="umbrales">🎯 Umbrales</button>
   <button data-v="dashboard">📊 Dashboard</button>
   <button data-v="historial">🕰️ Historial</button>
+  <button data-v="pluviometros">🌧️ Pluviómetros</button>
   <button data-v="boletines">📄 Boletines</button>
   <button data-v="metodologia">📖 Metodología</button>
 </div>
@@ -636,6 +674,68 @@
   </section>
 
   <!-- METODOLOGIA -->
+  <!-- v9: pluviómetros comunitarios (registro de 6 a 6 en vivo, indicadores locales y consolidado mensual) -->
+  <section class="view" id="pluviometros">
+    <h2 class="vh">Pluviómetros comunitarios</h2>
+    <div class="vs" style="margin-bottom:10px">Registro diario de la lluvia de los pluviómetros manuales, leída a las <b>6:00 a. m.</b>: la lectura del día
+    es la lluvia de las 6:00 del día anterior a las 6:00 de ese día. Con estas lecturas se calculan los indicadores 4 (días secos
+    consecutivos) y 5 (péntadas con menos de 10 mm) de la matriz de decisión, y el consolidado mensual.</div>
+    <div class="warn"><b>Red de prueba para el ejercicio de capacitación.</b> Los 12 pluviómetros (4 por municipio, en comunidades
+    priorizadas) y sus datos de enero a noviembre de 2026 son <b>inventados</b>: se generaron a partir de la lluvia CHIRPS de cada
+    subcuenca con variación aleatoria y no son mediciones. Las lecturas que se ingresen se guardan en la base de datos del ejercicio.
+    La red real se cargará cuando GOAL entregue la ubicación de los pluviómetros instalados y el formato de registro.</div>
+    <div id="pvModo" class="pv-modo">● Conectando con la base de datos…</div>
+    <div class="pv-grid">
+      <div class="card" style="margin:0">
+        <h3 class="sec">Registrar lectura</h3>
+        <form id="pvForm" class="pv-form" autocomplete="off">
+          <div class="pv-row"><div style="flex:1"><label for="pvMuni">Municipio</label><select id="pvMuni"></select></div>
+            <div style="flex:1.3"><label for="pvEst">Pluviómetro</label><select id="pvEst"></select></div></div>
+          <div class="pv-finfo" id="pvEInfo"></div>
+          <label for="pvFecha">Fecha de la lectura (6:00 a. m.)</label><input type="date" id="pvFecha">
+          <div class="pv-finfo" id="pvFInfo"></div>
+          <label for="pvMm">Lluvia (mm)</label>
+          <div class="pv-row"><input type="text" inputmode="decimal" id="pvMm" placeholder="0.0">
+            <button type="button" class="btn lime pv-mini" id="pvCero">0 · No llovió</button></div>
+          <label style="font-weight:600;color:var(--ink)"><input type="checkbox" id="pvFalta">No se leyó el pluviómetro (dato faltante)</label>
+          <label for="pvNombre">Observador/a</label><input id="pvNombre" maxlength="60" placeholder="Nombre de quien leyó el pluviómetro">
+          <label for="pvObs">Observación (opcional)</label><input id="pvObs" maxlength="200" placeholder="p. ej. se rebalsó, lectura tardía, granizo">
+          <div style="margin-top:12px"><button class="btn" id="pvGuardar" type="submit">💾 Guardar lectura</button></div>
+          <div id="pvMsg" class="pv-msg"></div>
+        </form>
+      </div>
+      <div class="card" style="margin:0">
+        <h3 class="sec">Red de pluviómetros</h3>
+        <div id="pvMap"></div>
+        <p class="note">Color: el mayor nivel entre los días secos seguidos y las péntadas con menos de 10 mm (de mayo a octubre); fuera de la
+        estación lluviosa, la racha más larga de mayo–octubre. Clic en un pluviómetro para ver sus últimas lecturas.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 class="sec" id="pvTablaT">Estado de la red</h3>
+      <div class="tbl-wrap"><table id="pvTabla"><thead><tr><th>Pluviómetro</th><th>Última lectura</th><th class="num">Lluvia 7 días (mm)</th><th class="num">Lluvia del mes (mm)</th>
+        <th>Días secos seguidos (&lt; 1 mm)</th><th>Racha más larga may–oct</th><th>Péntadas seguidas &lt; 10 mm</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="pvTemp"></p>
+      <p class="note">Umbrales (matriz de decisión, solo may–oct): días secos seguidos 11–15 <b>verde</b>, 16–20 <b>amarilla</b>, 21 o más <b>roja</b>; péntadas
+      (1–5, 6–10, 11–15, 16–20, 21–25 y 26–fin de mes) seguidas con menos de 10 mm: 3 <b>verde</b>, 4 <b>amarilla</b>, 5 o más <b>roja</b>. Un día sin lectura (no
+      ingresada o marcada como no leída) no corta la racha ni se cuenta; una péntada con más de un día sin lectura no se evalúa.</p>
+    </div>
+    <div class="card">
+      <h3 class="sec">Últimas lecturas ingresadas</h3>
+      <div id="pvRec"></div>
+    </div>
+    <div class="card">
+      <h3 class="sec">Consolidado mensual</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div class="bol-ctrl" style="display:block"><label for="pvMes">Mes</label><input type="month" id="pvMes" style="width:180px"></div>
+        <button class="btn" id="pvPdf">⬇ PDF</button><button class="btn lime" id="pvJpg">⬇ JPG</button><button class="btn" id="pvCsv" style="background:#3d6b4f">⬇ CSV (Excel)</button>
+        <span class="note" id="pvMesInfo" style="margin:0 0 6px"></span></div>
+      <p class="note">Tamaño carta, con la línea gráfica del Manual de bolsillo, para revisar y firmar. Un mes que aún no ha terminado sirve también como hoja de
+      registro: los días por leer quedan en blanco.</p>
+      <div id="pvPrev"></div>
+    </div>
+  </section>
+
   <!-- v8: módulo de boletines y reportes (plantillas tamaño carta con la línea gráfica del Manual de bolsillo) -->
   <section class="view" id="boletines">
     <h2 class="sec">Boletines y reportes</h2>
@@ -647,6 +747,7 @@
         <div><label for="bolMuni">Municipio</label><select id="bolMuni"></select></div>
         <div><label for="bolNum">Número de boletín (opcional)</label><input id="bolNum" placeholder="p. ej. 01-2026"></div>
         <div><label for="bolEmite">Emite</label><input id="bolEmite" placeholder="p. ej. CODEM del municipio con apoyo técnico de GOAL"></div>
+        <div><label for="bolFechaEm">Fecha de emisión</label><div style="display:flex;gap:6px"><input type="date" id="bolFechaEm"><button class="btn" id="bolFechaHoy" style="font-size:.74rem;white-space:nowrap">Hoy</button></div></div>
         <div><label for="bolContacto">Contacto (opcional)</label><input id="bolContacto" placeholder="Teléfono o correo del CODEM"></div>
         <div><label for="bolAcc">Acciones sugeridas (una por línea)</label><textarea id="bolAcc"></textarea>
           <button class="btn" id="bolAccReset" style="margin-top:4px;font-size:.74rem">Restablecer las del nivel actual</button></div>
@@ -662,7 +763,7 @@
 
   <section class="view" id="metodologia">
     <h2 class="vh">Metodología</h2>
-    <div class="vs">Índices validados (2026-09-14) + unidades de análisis por polígono (v3, 2026-09-30) + historial y clima de referencia (v4, 2026-11-05) + umbrales por ciclo y nivel técnico (v5, 2026-11-15) + reorganización y alertas GOAL (v6, 2026-11-23) + umbrales mes a mes, señal temprana y comunidades (v7, 2026-12-07) + módulo de boletines (v8, 2026-12-07).</div>
+    <div class="vs">Índices validados (2026-09-14) + unidades de análisis por polígono (v3, 2026-09-30) + historial y clima de referencia (v4, 2026-11-05) + umbrales por ciclo y nivel técnico (v5, 2026-11-15) + reorganización y alertas GOAL (v6, 2026-11-23) + umbrales mes a mes, señal temprana y comunidades (v7, 2026-12-07) + módulo de boletines (v8, 2026-12-07) + pluviómetros comunitarios (v9, 2026-12-07).</div>
     <div class="card">
       <h3 class="sec">Umbrales mes a mes y señal temprana (v7)</h3>
       <p class="par">A pedido de GOAL, cada mes de la estación lluviosa se compara también con su propio umbral: la lluvia de ese mes
@@ -751,13 +852,19 @@
       (2010, J. Climate); spei.csic.es; Climate Data Guide (UCAR); ETCCDI/climdex (índice CDD).</p>
     </div>
     <div class="card" id="novedades">
-      <h3 class="sec">Novedades de la v8</h3>
+      <h3 class="sec">Novedades de la v9</h3>
+      <p class="par">Nueva pestaña <b>🌧️ Pluviómetros</b>: registro manual de la lluvia de los pluviómetros comunitarios (lectura de 6:00 a 6:00),
+      que se guarda en la base de datos y aparece en vivo en todas las pantallas abiertas; estado de la red con los indicadores 4 (días secos
+      consecutivos) y 5 (péntadas con menos de 10 mm) de la matriz de decisión; mapa de la red; y <b>consolidado mensual</b> por municipio en
+      tamaño carta (PDF y JPG) y CSV. Por ahora funciona con una <b>red de prueba</b> de 12 pluviómetros con datos inventados, para el ejercicio
+      de capacitación. Los pluviómetros también aparecen como capa en el Mapa.</p>
+      <h3 class="sec" style="margin-top:12px">Novedades de la v8</h3>
       <p class="par">Nueva pestaña <b>📄 Boletines</b>: módulo de boletines y reportes con la línea gráfica, los colores, las sirenas, el
       patrón de íconos y los logos del Manual de bolsillo SAAT de GOAL. Dos plantillas en tamaño carta, llenadas con los datos más
       recientes (CHIRPS): <b>boletín mensual de monitoreo</b> por municipio (2 páginas: nivel de alerta, nivel técnico, lluvia del año
       y del mes, días secos, SPEI a 6 y 12 meses, lluvia mes a mes, mapa y tabla por subcuenca con sus comunidades priorizadas, señales
       tempranas, acciones sugeridas y significado de cada nivel) y <b>aviso de nivel de alerta</b> (1 página, para difusión del CODEM).
-      Campos editables (número, emite, contacto, acciones y observaciones) y descarga en <b>PDF</b> y <b>JPG</b>.</p>
+      Campos editables (número, fecha de emisión, emite, contacto, acciones y observaciones) y descarga en <b>PDF</b> y <b>JPG</b>.</p>
       <h3 class="sec" style="margin-top:12px">Novedades de la v7</h3>
       <p class="par">Nombre del sistema según el Manual de bolsillo de GOAL: <b>Sistema de Alerta y Acciones Tempranas ante Sequías</b>,
       con los logos del manual (GOAL y Government of Ireland · International Development Programme). En <b>🎯 Umbrales</b>, el
@@ -815,7 +922,7 @@
     <span class="partner-txt">Proyecto ICSP<small>Irish Aid</small></span>
     <span class="partner-txt">Corredor Seco<small>Honduras</small></span>
   </div>
-  <div class="foot-legal">SAAT Sequías v8 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Consultoría HN-M26-53765 · Datos: CHIRPS · NASA POWER · IMERG ·
+  <div class="foot-legal">SAAT Sequías v9 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Consultoría HN-M26-53765 · Datos: CHIRPS · NASA POWER · IMERG ·
   Límites y subcuencas: SIG del proyecto · M.Sc. Roberto Elías Granados Chahín</div>
 </footer>
 
@@ -842,5 +949,8 @@
 <script src="umbrales_ui.js"></script>
 <!-- v8: módulo de boletines -->
 <script src="boletines.js"></script>
+<!-- v9: pluviómetros comunitarios (red de prueba para la capacitación) -->
+<script src="data/pluvio_prueba.js"></script>
+<script src="pluviometros.js"></script>
 </body>
 </html>

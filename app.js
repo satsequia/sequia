@@ -1,5 +1,5 @@
 /* ===========================================================================
-   SAAT Sequías v8 · INTERFAZ (app.js) · GOAL · HN-M26-53765
+   SAAT Sequías v9 · INTERFAZ (app.js) · GOAL · HN-M26-53765
    Sistema de Alerta y Acciones Tempranas ante Sequías (nombre del Manual de bolsillo de GOAL)
    ---------------------------------------------------------------------------
    Arquitectura (TDR 53765 y RFO): GitHub Pages (esta web) + Firestore (base de
@@ -203,6 +203,7 @@ function renderView(v){asegurarVista(v);try{
   else if(v==='umbrales')renderUmb();                 // v5: umbrales_ui.js
   else if(v==='dashboard')renderDash();
   else if(v==='alertas')renderAlerts();
+  else if(v==='pluviometros'&&typeof renderPluvio==='function')renderPluvio();   // v9
   else if(v==='boletines'&&typeof renderBoletines==='function')renderBoletines();}catch(e){console.error('render '+v,e);}}   // v8
 
 /* ---- Escala OMM (McKee et al. 1993) ---- */
@@ -474,6 +475,7 @@ function drawLine(id,labels,datasets,yLabel){if(typeof Chart==='undefined')retur
    Mapa: límites municipales + subcuencas (coropleta) + rejillas de fuentes
    =========================================================================== */
 let lyCom=null;   // v7: comunidades priorizadas
+let ctlCapas=null;   // v9: control de capas del Mapa
 let map=null,lyMunis=null,lySubs=null,lyLabels=null,subLayerById={},muniLayerById={},muniFillById={},muniSirenById={},mapIdx='alerta',mapScale=3;
 function initMap(){
   if(typeof L==='undefined'){document.getElementById('map').innerHTML='<div style="padding:24px;color:#5c6b62;font-size:.9rem">No se pudo cargar el mapa (sin conexión a Leaflet). Los índices y gráficos no dependen del mapa.</div>';return;}
@@ -510,7 +512,7 @@ function initMap(){
   const ovl={'Subcuencas':lySubs,'Etiquetas subcuencas':lyLabels,'Límites municipales':lyMunis};
   if(lyCom)ovl['Comunidades priorizadas (planes GOAL)']=lyCom;
   ovl['Rejilla CHIRPS 0.05° (≈5.4 km)']=gC;ovl['Celdas NASA POWER 0.5°×0.625°']=gP;
-  L.control.layers(bases,ovl,{position:'topright',collapsed:true}).addTo(map);
+  ctlCapas=L.control.layers(bases,ovl,{position:'topright',collapsed:true}).addTo(map);   // v9: guardado para sumar la capa de pluviómetros
   L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
   drawSubLayer();
 }

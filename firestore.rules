@@ -1,5 +1,5 @@
 rules_version = '2';
-// SAAT Sequía v3 · GOAL · HN-M26-53765
+// SAAT Sequía v3–v9 · GOAL · HN-M26-53765
 // Datos climáticos = lectura pública. Escritura SOLO desde el Admin SDK
 // (GitHub Actions con la cuenta de servicio), que IGNORA estas reglas.
 // Conserva las reglas de v1/v2 (municipios/, config/) para no romper esas versiones.
@@ -14,6 +14,30 @@ service cloud.firestore {
     match /v3_meta/{id} {
       allow read: if true;
       allow write: if false;
+    }
+
+    // v9: lecturas de pluviómetros comunitarios del EJERCICIO DE CAPACITACIÓN (red de prueba).
+    // Lectura pública; cualquiera con la aplicación puede crear o corregir una lectura, pero solo con
+    // datos válidos: un documento por pluviómetro y día («CAB-P01_2026-12-07»), lluvia de 0 a 250 mm,
+    // fecha y hora del servidor. No se puede borrar desde la aplicación (se corrige guardando de nuevo).
+    // Antes de usar la red real: agregar acceso por observador (cuentas o clave por pluviómetro).
+    match /v9_pluvio_prueba/{id} {
+      allow read: if true;
+      allow create, update: if lecturaValida(id);
+      allow delete: if false;
+    }
+    function lecturaValida(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['est', 'fecha', 'mm', 'falta', 'nombre', 'obs', 'ts', 'app'])
+        && d.keys().hasAll(['est', 'fecha', 'mm', 'falta', 'nombre', 'ts'])
+        && d.est is string && d.est.matches('^(CAB|MAR|SFR)-P[0-9]{2}$')
+        && d.fecha is string && d.fecha.matches('^20[2-3][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && id == d.est + '_' + d.fecha
+        && (d.mm is int || d.mm is float) && d.mm >= 0 && d.mm <= 250
+        && d.falta is bool
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+        && (!('obs' in d) || (d.obs is string && d.obs.size() <= 200))
+        && d.ts == request.time;
     }
 
     // v1/v2 (se mantienen)
