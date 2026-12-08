@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SAAT Sequías v9 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
+<title>SAAT Sequías v9.1 · Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
 <!-- v8: Jost (geométrica, en la línea del Manual de bolsillo) para los boletines -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -225,6 +225,21 @@
   .pv-page tr.pv-sum td{background:#f5f8f0;border-top:1px solid #c9d6bd;font-size:10px;padding:2px 6px}
   .pv-notas{font-size:9.6px;color:#3d4b42;line-height:1.35;margin-top:7px}
   .pv-firmas{display:flex;gap:40px;margin-top:22px;font-size:9.6px;color:#4b5a4d}.pv-firmas div{flex:1;border-top:1px solid #8c9a8e;padding-top:3px}
+  /* v9.1 · gráficos de pluviómetros */
+  .pvg-box{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fbfdf9}
+  .pvg-tit{font-size:.95rem;color:var(--green-d);margin:0 0 4px}
+  .pvg-ind{font-size:.68rem;font-weight:700;background:#e6efd6;color:#06713b;border-radius:8px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+  .pvg-que{font-size:.8rem;color:#3d4b42;line-height:1.4;margin-bottom:8px}
+  .pvg-cv{position:relative;height:260px}
+  .pvg-calwrap{overflow-x:auto;padding-bottom:4px}
+  .pvg-cal{display:inline-block;min-width:100%}
+  .pvg-row{display:flex;align-items:center;gap:1px;margin-bottom:2px}
+  .pvg-row.pvg-sel .pvg-lab{color:var(--green);text-decoration:underline}
+  .pvg-lab{width:66px;flex:0 0 66px;font-size:.72rem;font-weight:700;color:#1c2b22}
+  .pvg-c{width:var(--w);flex:0 0 var(--w);height:20px;border-radius:2px}
+  .pvg-hd .pvg-c{height:auto;font-size:.62rem;color:var(--muted);text-align:center;background:none;overflow:visible;white-space:nowrap}
+  .pvg-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.72rem;color:#3d4b42;margin-top:6px}
+  .pvg-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
   /* ===== v8 · Boletines (línea gráfica del Manual de bolsillo SAAT de GOAL) ===== */
   .bol-ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
   .bol-ctrl label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-bottom:4px}
@@ -318,7 +333,7 @@
 <header>
   <div class="head-in">
     <img src="img/logo_goal_blanco.svg" alt="GOAL" class="lg-goal"><img src="img/logo_irlanda_blanco.png" alt="Government of Ireland · International Development Programme" class="lg-irl">
-    <div class="ti">SAAT Sequías · v9<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
+    <div class="ti">SAAT Sequías · v9.1<small>Sistema de Alerta y Acciones Tempranas ante Sequías · Cabañas, Marcala y San Francisco</small></div>
   </div>
   <div class="lime-bar"></div>
 </header>
@@ -720,6 +735,51 @@
       (1–5, 6–10, 11–15, 16–20, 21–25 y 26–fin de mes) seguidas con menos de 10 mm: 3 <b>verde</b>, 4 <b>amarilla</b>, 5 o más <b>roja</b>. Un día sin lectura (no
       ingresada o marcada como no leída) no corta la racha ni se cuenta; una péntada con más de un día sin lectura no se evalúa.</p>
     </div>
+    <!-- v9.1: gráficos de la red (se actualizan en vivo) -->
+    <div class="card">
+      <h3 class="sec">Gráficos · <span id="pvgT"></span></h3>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:6px" class="pv-form">
+        <div><label for="pvgPer" style="margin-top:0">Periodo</label><select id="pvgPer" style="min-width:230px"></select></div>
+        <div><label for="pvgEst" style="margin-top:0">Pluviómetro (gráficos 2 y 3)</label><select id="pvgEst" style="min-width:230px"></select></div>
+        <button class="btn lime pv-mini" id="pvgEj" type="button" style="margin-bottom:2px">Ver ejemplo: agosto 2026 (canícula)</button></div>
+      <p class="note" style="margin-top:0">Se actualizan solos cuando alguien guarda una lectura. En la estación seca (nov–abr) casi no llueve y los gráficos se ven
+      vacíos: es lo normal.</p>
+      <div class="pvg-box">
+        <h4 class="pvg-tit">1. Calendario de días secos <span class="pvg-ind">indicador 4</span></h4>
+        <p class="pvg-que"><b>Para qué sirve:</b> ver de un vistazo las rachas sin lluvia de cada pluviómetro, si la sequía es de una comunidad o de todo el
+        municipio, y qué pluviómetros no se están leyendo. Cada columna es un día (pase el cursor o toque para ver el valor).</p>
+        <div id="pvgCal" class="pvg-calwrap"></div>
+        <div class="pvg-leg"><span><i style="background:rgba(41,118,184,.85)"></i>Llovió (≥ 1 mm; más oscuro = más lluvia)</span><span><i style="background:#efe3c2"></i>Día seco</span>
+          <span><i style="background:#94cc8a"></i>Racha de 11–15 días</span><span><i style="background:#f4d172"></i>16–20 días</span><span><i style="background:#ef795c"></i>21 días o más</span>
+          <span><i style="background:#d3d8d0"></i>Sin lectura</span><span><i style="background:#fff;border:1px solid #c9cfc6"></i>Por leer</span></div>
+        <p class="note">Las rachas se colorean solo de mayo a octubre, como el indicador. Un día sin lectura no corta la racha.</p>
+      </div>
+      <div class="grid g2" style="margin-top:12px">
+        <div class="pvg-box">
+          <h4 class="pvg-tit">2. Lluvia por péntada <span class="pvg-ind">indicador 5</span></h4>
+          <p class="pvg-que"><b>Para qué sirve:</b> mostrar cuántas péntadas (periodos de 5 días) seguidas quedan por debajo de 10 mm. Tres seguidas es alerta
+          verde, cuatro amarilla y cinco o más roja (may–oct). · <span class="pvg-quien"></span></p>
+          <div class="pvg-cv"><canvas id="pvgPent"></canvas></div>
+          <div class="pvg-leg"><span><i style="background:#5b9bd5"></i>≥ 10 mm</span><span><i style="background:#e6d7ae"></i>&lt; 10 mm</span><span><i style="background:#94cc8a"></i>3.ª seguida</span>
+            <span><i style="background:#f4d172"></i>4.ª</span><span><i style="background:#ef795c"></i>5.ª o más</span><span><i style="background:#c9cfc6"></i>No evaluada (&gt; 1 día sin lectura)</span>
+            <span><i style="background:none;border-top:2px dashed #b03a2e;border-radius:0;height:0;margin-top:5px"></i>10 mm</span></div>
+        </div>
+        <div class="pvg-box">
+          <h4 class="pvg-tit">3. Lluvia diaria y acumulada</h4>
+          <p class="pvg-que"><b>Para qué sirve:</b> responder «¿cómo va el mes o la temporada?»: si la lluvia acumulada (línea verde) se queda por debajo de la
+          normal (línea gris), el periodo viene seco. · <span class="pvg-quien"></span></p>
+          <div class="pvg-cv"><canvas id="pvgDia"></canvas></div>
+          <p class="note" id="pvgDiaTxt"></p>
+          <p class="note">La normal es de CHIRPS de la subcuenca (1991–2020), no del pluviómetro: es solo una referencia.</p>
+        </div>
+      </div>
+      <div class="pvg-box" style="margin-top:12px">
+        <h4 class="pvg-tit">4. Cumplimiento del registro</h4>
+        <p class="pvg-que"><b>Para qué sirve:</b> control de calidad. Muestra qué porcentaje de los días del periodo tiene lectura (incluidos los días con 0 mm).
+        Sin lecturas continuas, los días secos y las péntadas no son confiables. Verde ≥ 90 %, amarillo 70–89 %, rojo &lt; 70 %.</p>
+        <div class="pvg-cv" style="height:170px"><canvas id="pvgCum"></canvas></div>
+      </div>
+    </div>
     <div class="card">
       <h3 class="sec">Últimas lecturas ingresadas</h3>
       <div id="pvRec"></div>
@@ -857,7 +917,8 @@
       que se guarda en la base de datos y aparece en vivo en todas las pantallas abiertas; estado de la red con los indicadores 4 (días secos
       consecutivos) y 5 (péntadas con menos de 10 mm) de la matriz de decisión; mapa de la red; y <b>consolidado mensual</b> por municipio en
       tamaño carta (PDF y JPG) y CSV. Por ahora funciona con una <b>red de prueba</b> de 12 pluviómetros con datos inventados, para el ejercicio
-      de capacitación. Los pluviómetros también aparecen como capa en el Mapa.</p>
+      de capacitación. Los pluviómetros también aparecen como capa en el Mapa. <b>v9.1:</b> gráficos de la red que se actualizan en vivo —calendario de
+      días secos, lluvia por péntada, lluvia diaria y acumulada frente a la normal, y cumplimiento del registro— por mes o estación lluviosa.</p>
       <h3 class="sec" style="margin-top:12px">Novedades de la v8</h3>
       <p class="par">Nueva pestaña <b>📄 Boletines</b>: módulo de boletines y reportes con la línea gráfica, los colores, las sirenas, el
       patrón de íconos y los logos del Manual de bolsillo SAAT de GOAL. Dos plantillas en tamaño carta, llenadas con los datos más

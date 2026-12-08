@@ -1,22 +1,7 @@
-SAAT Sequías · v9 (pluviómetros comunitarios · red de prueba para la capacitación)
-
-PASO 1 — Subir a GitHub (satsequia/sequia, rama main), reemplazando o agregando:
+SAAT Sequías v9.1 (gráficos de pluviómetros)
+Subir a GitHub (satsequia/sequia, rama main), reemplazando:
+  pluviometros.js
   index.html
-  app.js
-  pluviometros.js          (nuevo)
-  firestore.rules
-  README.md
-  data/pluvio_prueba.js    (nuevo)
-  docs/CAMBIOS_v9.md       (nuevo)
-
-PASO 2 — Publicar las reglas de Firestore (SIN ESTO NO HAY REGISTRO EN VIVO):
-  1. Entrar a https://console.firebase.google.com  → proyecto satsequia-3b2a9
-  2. Firestore Database → pestaña «Reglas»
-  3. Borrar todo el texto y pegar el contenido completo de firestore.rules
-  4. Botón «Publicar»
-  Las reglas anteriores (v3, municipios, config) se conservan; solo se agrega la colección v9_pluvio_prueba.
-
-PASO 3 — Abrir la app, Ctrl+F5, pestaña 🌧️ Pluviómetros:
-  la franja debe decir «EN VIVO». Si dice «SOLO EN ESTE NAVEGADOR», las reglas no se publicaron.
-
-Después del taller: la colección v9_pluvio_prueba se puede vaciar desde la consola de Firebase.
+  docs/CAMBIOS_v9.md
+Las reglas de Firestore NO cambian (no hay que volver a publicarlas).
+Luego abrir la app y presionar Ctrl+F5.

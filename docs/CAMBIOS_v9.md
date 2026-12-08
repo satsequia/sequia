@@ -47,3 +47,18 @@ workflow de ingesta. Agrega el registro de pluviómetros comunitarios para el ej
 ## Archivos
 Modificados: `index.html`, `app.js`, `firestore.rules`, `README.md`.
 Nuevos: `pluviometros.js`, `data/pluvio_prueba.js`, `docs/CAMBIOS_v9.md`.
+
+## v9.1 (2026-12-07, noche) — gráficos de la red
+Nueva tarjeta «Gráficos» en 🌧️ Pluviómetros, que se actualiza en vivo con cada lectura guardada. Periodo: un mes o la
+estación lluviosa (may–oct); pluviómetro: uno o el promedio del municipio; botón «Ver ejemplo: agosto 2026 (canícula)»
+porque en la estación seca los gráficos se ven vacíos.
+1. **Calendario de días secos** (indicador 4): días × pluviómetros; azul = llovió (≥ 1 mm), beige = día seco, rachas de
+   11–15 / 16–20 / ≥ 21 días con el color de su nivel (solo may–oct), gris = sin lectura, blanco = por leer.
+2. **Lluvia por péntada** (indicador 5): barras con la línea de 10 mm; las péntadas seguidas < 10 mm se pintan con el nivel
+   alcanzado (3.ª verde, 4.ª amarilla, 5.ª o más roja); una péntada con más de un día sin lectura queda como «no evaluada».
+   La cuenta arranca en mayo, así que un mes elegido hereda la racha de los meses anteriores.
+3. **Lluvia diaria y acumulada** frente a la normal acumulada de CHIRPS de la subcuenca (solo referencia).
+4. **Cumplimiento del registro**: % de días con lectura por pluviómetro (verde ≥ 90 %, amarillo 70–89 %, rojo < 70 %).
+No se incluyó la comparación pluviómetro vs. CHIRPS ni el acumulado frente a los umbrales del ciclo: con datos de prueba
+generados desde CHIRPS no tienen sentido, y los umbrales están en mm de CHIRPS. Quedan para cuando lleguen los datos reales.
+Archivos: `pluviometros.js`, `index.html`, `docs/CAMBIOS_v9.md`.

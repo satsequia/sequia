@@ -1,5 +1,5 @@
 /* ===========================================================================
-   SAAT Sequías v9 · PLUVIÓMETROS COMUNITARIOS (registro manual en vivo, indicadores locales y consolidado mensual)
+   SAAT Sequías v9.1 · PLUVIÓMETROS COMUNITARIOS (registro manual en vivo, indicadores locales y consolidado mensual)
    Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Proyecto ICSP · Irish Aid · HN-M26-53765
    M.Sc. Roberto Elías Granados Chahín
 
@@ -107,7 +107,7 @@ function pvRefrescar(){const s=document.getElementById('pluviometros');if(!s||!s
 function renderPluvio(){if(!document.getElementById('pvForm'))return;
   if(!PV.muni)PV.muni=curMuni;if(!PV.mes){const h=pvParse(pvHoyISO());PV.mes=h.y+'-'+pvP2(h.m);}
   if(PV.modo==='cargando')pvConectar();
-  pvEstado();pvFormSync();pvTabla();pvMapa();pvRecientes();pvConsolidado();}
+  pvEstado();pvFormSync();pvTabla();pvMapa();pvRecientes();pvGraficos();pvConsolidado();}   // v9.1: gráficos
 function pvEstado(){const b=document.getElementById('pvModo');if(!b)return;
   if(PV.modo==='vivo'){b.className='pv-modo vivo';b.innerHTML='<span class="pv-dot"></span> EN VIVO · las lecturas se guardan en la base de datos del ejercicio y se ven en todas las pantallas';}
   else if(PV.modo==='local'){b.className='pv-modo local';b.innerHTML='● SOLO EN ESTE NAVEGADOR · la base de datos todavía no acepta lecturas'+
@@ -289,3 +289,101 @@ function pvCapaMapa(){const g=L.layerGroup();
   return g;}
 (function(){try{if(typeof map!=='undefined'&&map&&ctlCapas&&PVD.est.length){const g=pvCapaMapa();g.addTo(map);ctlCapas.addOverlay(g,'Pluviómetros comunitarios (red de prueba)');}}
   catch(e){console.warn('capa de pluviómetros:',e.message);}})();
+
+/* ===========================================================================
+   v9.1 · GRÁFICOS de la red (se actualizan en vivo con cada lectura)
+   1. Calendario de días secos (indicador 4)   2. Lluvia por péntada (indicador 5)
+   3. Lluvia diaria y acumulada vs normal       4. Cumplimiento del registro
+   Periodo: un mes o la estación lluviosa (may–oct). Pluviómetro: uno o el promedio del municipio.
+   =========================================================================== */
+const PVG={est:'todos',per:null,ch:{}};
+const PVG_C={llu:'#4f9d69',seco:'#efe3c2',sd:'#d3d8d0',fut:'#ffffff',lluTxt:'#14532d'};
+function pvgPeriodos(){const h=pvParse(pvHoyISO()),out=[],y0=+(PVD.meta.desde||'2026-01-01').slice(0,4);
+  for(let y=h.y;y>=y0;y--){if(y<h.y||h.m>=5)out.push({v:'temp-'+y,t:'Estación lluviosa '+y+' (may–oct)'});
+    for(let m=(y===h.y?h.m:12);m>=1;m--)out.push({v:y+'-'+pvP2(m),t:MFULL[m-1]+' '+y});}
+  return out;}
+function pvgRango(per){if(per.startsWith('temp-')){const y=+per.slice(5);return {i0:pvISO(y,5,1),i1:pvISO(y,10,31),y:y,temp:true};}
+  const y=+per.slice(0,4),m=+per.slice(5,7);return {i0:pvISO(y,m,1),i1:pvISO(y,m,pvDiasMes(y,m)),y:y,m:m,temp:false};}
+function pvgDias(i0,i1){const o=[];for(let d=i0;d<=i1;d=pvAdd(d,1))o.push(d);return o;}
+// Lluvia del día: un pluviómetro o el promedio de los del municipio que tienen lectura
+function pvgMm(sel,iso){if(sel!=='todos')return pvMm(sel,iso);
+  let s=0,n=0;pvEstsDe(PV.muni).forEach(e=>{const v=pvMm(e.id,iso);if(v!==null){s+=v;n++;}});return n?s/n:null;}
+function pvgNombre(sel){return sel==='todos'?'promedio de los pluviómetros de '+GEO.municipios[PV.muni].nombre:sel+' · '+PV_EST[sel].n;}
+function pvgNormalMes(sel,y,m){const ids=sel==='todos'?pvEstsDe(PV.muni).map(e=>e.s):[PV_EST[sel].s];let s=0,n=0;
+  ids.forEach(sub=>{const U=(typeof umbralesMes==='function')?umbralesMes(sub):null;if(U&&U[m-1]&&U[m-1][0]!==null){s+=U[m-1][0];n++;}});return n?s/n:null;}
+function pvgChart(id,cfg){if(PVG.ch[id])PVG.ch[id].destroy();const cv=document.getElementById(id);if(!cv||typeof Chart==='undefined')return;
+  cfg.options=Object.assign({responsive:true,maintainAspectRatio:false,animation:false},cfg.options||{});PVG.ch[id]=new Chart(cv,cfg);}
+
+/* 1. Calendario de días secos: filas = pluviómetros, columnas = días; rachas ≥ 11 días (may–oct) con el color de su nivel */
+function pvgCalendario(R){const box=document.getElementById('pvgCal');if(!box)return;const hoy=pvHoyISO(),dias=pvgDias(R.i0,R.i1);
+  const ests=pvEstsDe(PV.muni),av=(box.clientWidth||900)-72,w=Math.max(R.temp?3:6,Math.min(22,Math.floor(av/dias.length)-1));   // celdas al ancho disponible
+  let h='<div class="pvg-cal" style="--w:'+w+'px"><div class="pvg-row pvg-hd"><div class="pvg-lab"></div>';
+  dias.forEach(d=>{const a=pvParse(d);h+='<div class="pvg-c pvg-h">'+(R.temp?(a.d===1?MSHORT[a.m-1]:''):(w>=14||a.d===1||a.d%5===0?a.d:''))+'</div>';});h+='</div>';
+  ests.forEach(e=>{
+    // rachas secas (los días sin lectura no cortan ni cuentan, igual que el indicador)
+    const v=dias.map(d=>d>hoy?undefined:pvMm(e.id,d)),niv=new Array(dias.length).fill(0);
+    let ini=-1,cnt=0;const cerrar=k=>{if(cnt>=11){const n=pvNivRacha(cnt);for(let j=ini;j<k;j++)if(v[j]!==null&&v[j]!==undefined&&pvTemporada(pvParse(dias[j]).m))niv[j]=Math.max(niv[j],n);}cnt=0;ini=-1;};
+    v.forEach((x,k)=>{if(x===undefined){cerrar(k);return;}if(x===null)return;if(x<1){if(ini<0)ini=k;cnt++;}else cerrar(k);});cerrar(v.length);
+    h+='<div class="pvg-row'+(PVG.est===e.id?' pvg-sel':'')+'"><div class="pvg-lab" title="'+esc(e.n)+'">'+e.id+'</div>';
+    dias.forEach((d,k)=>{const x=v[k];let bg,t;
+      if(x===undefined){bg=PVG_C.fut;t='por leer';}else if(x===null){bg=PVG_C.sd;t='sin lectura';}
+      else if(x>=1){const a=Math.min(1,0.35+x/40);bg='rgba(41,118,184,'+a.toFixed(2)+')';/* azul = lluvia */t=pvFmt(x)+' mm';}
+      else{bg=niv[k]?PV_NIV[niv[k]].c:PVG_C.seco;t=(x>0?pvFmt(x)+' mm · ':'')+'día seco'+(niv[k]?' · racha '+PV_NIV[niv[k]].t.toLowerCase():'');}
+      h+='<div class="pvg-c" style="background:'+bg+'" title="'+e.id+' · '+pvFechaCorta(d)+': '+t+'"></div>';});
+    h+='</div>';});
+  box.innerHTML=h+'</div>';}
+
+/* 2. Lluvia por péntada con la línea de 10 mm; las péntadas seguidas < 10 mm (may–oct) se pintan con el nivel alcanzado */
+function pvgPentadas(R,sel){const hoy=pvHoyISO(),lab=[],dat=[],col=[],tip=[];let run=0;
+  const yIni=R.y,mIni=R.temp?5:Math.min(R.m,5);   // la cuenta arranca en mayo para que el mes elegido herede la racha
+  for(let m=(R.temp?5:Math.min(mIni,R.m));m<=(R.temp?10:R.m);m++){for(let j=0;j<6;j++){
+    const d0=1+5*j,d1=j===5?pvDiasMes(yIni,m):d0+4,ini=pvISO(yIni,m,d0),fin=pvISO(yIni,m,d1);if(ini>hoy)break;
+    let s=0,sd=0,nd=0;for(let d=d0;d<=d1;d++){const iso=pvISO(yIni,m,d);if(iso>hoy)continue;nd++;const v=pvgMm(sel,iso);if(v===null)sd++;else s+=v;}
+    const comp=fin<=hoy,ev=comp&&sd<=1;
+    if(!pvTemporada(m))run=0;else if(!ev)run=0;else if(s<10)run++;else run=0;
+    if(R.temp||m===R.m){lab.push(d0+'–'+d1+' '+MSHORT[m-1]);dat.push(Math.round(s*10)/10);
+      const n=pvTemporada(m)&&ev&&s<10?pvNivPent(run):0;
+      col.push(!ev?'#c9cfc6':s>=10?'#5b9bd5':n?PV_NIV[n].c:'#e6d7ae');
+      tip.push(!comp?'péntada en curso':!ev?sd+' días sin lectura: no se evalúa':s<10&&pvTemporada(m)?run+' péntada'+(run>1?'s':'')+' seguida'+(run>1?'s':'')+' < 10 mm':'');}}}
+  pvgChart('pvgPent',{type:'bar',data:{labels:lab,datasets:[
+      {type:'line',label:'10 mm',data:lab.map(()=>10),borderColor:'#b03a2e',borderDash:[6,4],borderWidth:1.5,pointRadius:0},
+      {label:'Lluvia de la péntada (mm)',data:dat,backgroundColor:col,borderRadius:3,minBarLength:3}]},
+    options:{plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:c=>c.datasetIndex===1&&tip[c.dataIndex]?tip[c.dataIndex]:''}}},
+      scales:{y:{beginAtZero:true,title:{display:true,text:'mm'}},x:{ticks:{autoSkip:true,maxRotation:60,font:{size:10}}}}}});}
+
+/* 3. Lluvia diaria (barras) y acumulada (línea) frente a la normal acumulada (CHIRPS de la subcuenca, referencia) */
+function pvgDiaria(R,sel){const hoy=pvHoyISO(),dias=pvgDias(R.i0,R.i1),lab=[],dd=[],ac=[],no=[];let a=0,nAc=0;
+  dias.forEach(d=>{const p=pvParse(d);lab.push(R.temp?(p.d===1?MSHORT[p.m-1]:p.d+' '+MSHORT[p.m-1]):String(p.d));
+    const nm=pvgNormalMes(sel,p.y,p.m);nAc+=nm===null?0:nm/pvDiasMes(p.y,p.m);no.push(Math.round(nAc*10)/10);
+    if(d>hoy){dd.push(null);ac.push(null);return;}const v=pvgMm(sel,d);dd.push(v===null?null:Math.round(v*10)/10);if(v!==null)a+=v;ac.push(Math.round(a*10)/10);});
+  pvgChart('pvgDia',{type:'bar',data:{labels:lab,datasets:[
+      {label:'Lluvia del día (mm)',data:dd,backgroundColor:'#5b9bd5',yAxisID:'y',borderRadius:2,order:3},
+      {type:'line',label:'Acumulada (mm)',data:ac,borderColor:'#06713b',backgroundColor:'#06713b',borderWidth:2.5,pointRadius:0,yAxisID:'y2',order:1},
+      {type:'line',label:'Normal acumulada · CHIRPS (referencia)',data:no,borderColor:'#8c9a8e',borderDash:[6,4],borderWidth:1.5,pointRadius:0,yAxisID:'y2',order:2}]},
+    options:{interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{boxWidth:14,font:{size:11}}}},
+      scales:{y:{beginAtZero:true,position:'left',title:{display:true,text:'mm por día'}},
+        y2:{beginAtZero:true,position:'right',grid:{drawOnChartArea:false},title:{display:true,text:'mm acumulados'}},
+        x:{ticks:{autoSkip:true,maxRotation:0,font:{size:10}}}}}});
+  const nf=no[no.length-1],ult=ac.filter(x=>x!==null).pop();
+  document.getElementById('pvgDiaTxt').innerHTML='Acumulado: <b>'+pvFmt(ult||0)+' mm</b>'+(nf?' · normal CHIRPS del periodo completo: '+pvFmt(nf)+' mm':'')+'.';}
+
+/* 4. Cumplimiento del registro: % de días con lectura (incluye los 0 mm) hasta hoy */
+function pvgCumplimiento(R){const hoy=pvHoyISO(),fin=R.i1<hoy?R.i1:hoy,ests=pvEstsDe(PV.muni),lab=[],pc=[],col=[],tx=[];
+  ests.forEach(e=>{let n=0,ok=0,ing=0;for(let d=R.i0;d<=fin;d=pvAdd(d,1)){n++;const r=pvLect(e.id,d);if(r&&!r.falta){ok++;if(r.src!=='prueba')ing++;}}
+    const p=n?Math.round(100*ok/n):0;lab.push(window.innerWidth<520?e.id:e.id+' · '+e.n);pc.push(p);col.push(p>=90?'#4f9d69':p>=70?'#f4d172':'#ef795c');tx.push(ok+' de '+n+' días'+(ing?' · '+ing+' ingresadas en la app':''));});
+  pvgChart('pvgCum',{type:'bar',data:{labels:lab,datasets:[{label:'% de días con lectura',data:pc,backgroundColor:col,borderRadius:4}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:c=>tx[c.dataIndex]}}},
+      scales:{x:{min:0,max:100,ticks:{callback:v=>v+' %'}},y:{ticks:{font:{size:11}}}}}});}
+
+function pvGraficos(){if(!document.getElementById('pvgPer'))return;const sp=document.getElementById('pvgPer'),se=document.getElementById('pvgEst');
+  const pers=pvgPeriodos();if(!PVG.per||!pers.some(p=>p.v===PVG.per))PVG.per=pers.find(p=>!p.v.startsWith('temp'))?.v||pers[0].v;
+  if(sp.options.length!==pers.length){sp.innerHTML=pers.map(p=>'<option value="'+p.v+'">'+p.t+'</option>').join('');}sp.value=PVG.per;
+  const ests=pvEstsDe(PV.muni);if(PVG.est!=='todos'&&(!PV_EST[PVG.est]||PV_EST[PVG.est].muni!==PV.muni))PVG.est='todos';
+  if(se.dataset.m!==PV.muni){se.innerHTML='<option value="todos">Promedio del municipio</option>'+ests.map(e=>'<option value="'+e.id+'">'+e.id+' · '+esc(e.n)+'</option>').join('');se.dataset.m=PV.muni;}
+  se.value=PVG.est;const R=pvgRango(PVG.per);
+  document.getElementById('pvgT').textContent=GEO.municipios[PV.muni].nombre+' · '+sp.options[sp.selectedIndex].text;
+  document.querySelectorAll('.pvg-quien').forEach(x=>x.textContent=pvgNombre(PVG.est));
+  try{pvgCalendario(R);pvgPentadas(R,PVG.est);pvgDiaria(R,PVG.est);pvgCumplimiento(R);}catch(e){console.error('gráficos de pluviómetros',e);}}
+(function(){const sp=document.getElementById('pvgPer'),se=document.getElementById('pvgEst');if(!sp)return;
+  sp.addEventListener('change',e=>{PVG.per=e.target.value;pvGraficos();});se.addEventListener('change',e=>{PVG.est=e.target.value;pvGraficos();});
+  document.getElementById('pvgEj').addEventListener('click',()=>{PVG.per='2026-08';PVG.est='todos';pvGraficos();});})();
