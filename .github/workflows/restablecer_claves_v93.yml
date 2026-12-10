@@ -1,0 +1,37 @@
+# ---------------------------------------------------------------------------
+# SAAT Sequías v9.3 · Restablecimiento de contraseñas (cada 10 minutos)
+# COLOCAR EN EL REPO COMO:  .github/workflows/restablecer_claves_v93.yml
+# Atiende las solicitudes que hacen administradores y técnicos desde la aplicación (colección v93_restablecer).
+# Secreto requerido (ya existe): FIREBASE_SERVICE_ACCOUNT. Repositorio público: los minutos de Actions no se cobran.
+# GitHub puede retrasar las tareas programadas en horas de mucha demanda (normalmente de 10 a 30 minutos).
+# ---------------------------------------------------------------------------
+name: Restablecer contrasenas SAAT v9.3
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restablecer-claves
+  cancel-in-progress: false
+
+jobs:
+  restablecer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ingest/restablecer_claves.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "firebase-admin>=6.0"
+      - run: python ingest/restablecer_claves.py
