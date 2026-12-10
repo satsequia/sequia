@@ -1,5 +1,5 @@
 /* ===========================================================================
-   SAAT Sequías v9.1 · PLUVIÓMETROS COMUNITARIOS (registro manual en vivo, indicadores locales y consolidado mensual)
+   SAAT Sequías v9.3 · PLUVIÓMETROS COMUNITARIOS (registro manual en vivo, indicadores locales y consolidado mensual)
    Sistema de Alerta y Acciones Tempranas ante Sequías · GOAL · Proyecto ICSP · Irish Aid · HN-M26-53765
    M.Sc. Roberto Elías Granados Chahín
 
@@ -13,10 +13,15 @@
    · Indicadores 4 y 5 de la matriz de decisión (solo en la estación lluviosa, may–oct): días secos consecutivos (< 1 mm)
      11–15 verde, 16–20 amarilla, ≥ 21 roja; péntadas seguidas con < 10 mm: 3 verde, 4 amarilla, ≥ 5 roja.
    · Consolidado mensual por municipio en tamaño carta (PDF/JPG, línea gráfica del Manual) y CSV.
+   · v9.3: dos redes. «Red de prueba» (la de arriba, abierta para el ejercicio) y «Red real» (pluviómetros registrados en
+     v93_pluviometros, lecturas en v93_lecturas). En la red real solo registran lecturas los usuarios con sesión iniciada y
+     según su rol (usuarios.js): administrador (todo), técnico municipal (su municipio) y observador (sus pluviómetros).
    Requiere app.js (firebaseConfig, curMuni, GEO, esc, baseTopo) y boletines.js (cabecera, librerías de descarga).
    =========================================================================== */
-const PV_COL='v9_pluvio_prueba';
-const PVD=window.SAAT_PLUVIO_PRUEBA||{meta:{},est:[]};
+let PV_COL='v9_pluvio_prueba';                                   // v9.3: cambia a 'v93_lecturas' en la red real
+let PV_RED='prueba';                                             // 'prueba' | 'real'
+const PVD_PRUEBA=window.SAAT_PLUVIO_PRUEBA||{meta:{},est:[]};
+const PVD={meta:Object.assign({},PVD_PRUEBA.meta),est:PVD_PRUEBA.est.slice()};
 const PV_EST={};PVD.est.forEach(e=>PV_EST[e.id]=e);
 const PV_MAX_MM=250;                 // capacidad del pluviómetro manual de la Ficha SAAT (0.25 mm de resolución)
 const PV={muni:null,est:null,mes:null,live:{},local:{},modo:'cargando',err:'',fs:null,map:null,ly:null,ultimo:null};
@@ -37,7 +42,7 @@ function pvFechaLarga(iso){const a=pvParse(iso);return a.d+' de '+MFULL[a.m-1].t
 function pvTemporada(m){return m>=5&&m<=10;}
 
 /* ---------- Datos: en vivo (Firestore) > este navegador > base de prueba ---------- */
-const PV_D0=PVD.meta.desde?Date.UTC(+PVD.meta.desde.slice(0,4),+PVD.meta.desde.slice(5,7)-1,+PVD.meta.desde.slice(8,10)):0;
+const PV_D0=PVD_PRUEBA.meta.desde?Date.UTC(+PVD_PRUEBA.meta.desde.slice(0,4),+PVD_PRUEBA.meta.desde.slice(5,7)-1,+PVD_PRUEBA.meta.desde.slice(8,10)):0;
 function pvPrueba(id,iso){const e=PV_EST[id];if(!e||!e.p)return undefined;const a=pvParse(iso);
   const k=Math.round((Date.UTC(a.y,a.m-1,a.d)-PV_D0)/864e5);if(k<0||k>=e.p.length)return undefined;return e.p[k];}
 // -> {mm, falta, src:'vivo'|'local'|'prueba', nombre, obs} o null si no hay registro
@@ -45,8 +50,8 @@ function pvLect(id,iso){const k=id+'_'+iso;
   const r=PV.live[k]||PV.local[k];if(r)return {mm:r.falta?null:r.mm,falta:!!r.falta,src:PV.live[k]?'vivo':'local',nombre:r.nombre||'',obs:r.obs||'',ts:r.ts};
   const v=pvPrueba(id,iso);if(v===undefined)return null;return {mm:v,falta:v===null,src:'prueba',nombre:'',obs:''};}
 function pvMm(id,iso){const r=pvLect(id,iso);return r&&!r.falta?r.mm:null;}   // null = sin dato
-function pvLocalCargar(){try{PV.local=JSON.parse(localStorage.getItem('saat_pv_local')||'{}')||{};}catch(e){PV.local={};}}
-function pvLocalGuardar(){try{localStorage.setItem('saat_pv_local',JSON.stringify(PV.local));}catch(e){}}
+function pvLocalCargar(){if(PV_RED==='real'){PV.local={};return;}try{PV.local=JSON.parse(localStorage.getItem('saat_pv_local')||'{}')||{};}catch(e){PV.local={};}}
+function pvLocalGuardar(){if(PV_RED==='real')return;try{localStorage.setItem('saat_pv_local',JSON.stringify(PV.local));}catch(e){}}
 function pvEstsDe(mu){return PVD.est.filter(e=>e.muni===mu);}
 
 /* ---------- Indicadores locales ---------- */
@@ -87,14 +92,21 @@ async function pvConectar(){if(PV.fs||PV.modo==='conectando')return;PV.modo='con
   try{const fa=await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js');
     const ff=await import('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js');
     const app=fa.getApps().length?fa.getApp():fa.initializeApp(firebaseConfig);
-    const db=ff.getFirestore(app);PV.fs={db:db,ff:ff};
-    ff.onSnapshot(ff.collection(db,PV_COL),snap=>{
+    const db=ff.getFirestore(app);PV.fs={db:db,ff:ff};pvSuscribir();
+    if(typeof usrInit==='function')usrInit(app,db,ff);
+  }catch(e){console.warn('Pluviómetros · sin Firestore:',e.message);PV.modo='local';PV.err=e.message;pvRefrescar();}}
+// v9.3: (re)suscribe a la colección de lecturas de la red activa
+function pvSuscribir(){if(!PV.fs)return;const ff=PV.fs.ff,db=PV.fs.db,col=PV_COL;if(PV.unsub){try{PV.unsub();}catch(e){}}
+    PV.unsub=ff.onSnapshot(ff.collection(db,col),snap=>{if(col!==PV_COL)return;
       snap.docChanges().forEach(ch=>{if(ch.type==='removed')delete PV.live[ch.doc.id];else{const d=ch.doc.data();PV.live[ch.doc.id]=d;
         if(!snap.metadata.hasPendingWrites&&ch.type!=='removed'&&PV.modo==='vivo')PV.ultimo=ch.doc.id;}});
       PV.modo='vivo';PV.err='';pvRefrescar();},
-      err=>{console.warn('Pluviómetros · Firestore:',err.code,err.message);PV.modo='local';PV.err=err.code||err.message;pvRefrescar();});
-  }catch(e){console.warn('Pluviómetros · sin Firestore:',e.message);PV.modo='local';PV.err=e.message;pvRefrescar();}}
+      err=>{console.warn('Pluviómetros · Firestore:',err.code,err.message);PV.modo='local';PV.err=err.code||err.message;pvRefrescar();});}
 async function pvGuardar(rec){const id=rec.est+'_'+rec.fecha;
+  if(PV_RED==='real'){const u=typeof usrActual==='function'?usrActual():null;
+    if(!u||!PV.fs){const e=new Error('Inicie sesión para registrar lecturas en la red real.');e.code='sin-sesion';throw e;}
+    const ff=PV.fs.ff;await ff.setDoc(ff.doc(PV.fs.db,PV_COL,id),{est:rec.est,fecha:rec.fecha,mm:rec.mm,falta:rec.falta,nombre:u.nombre,obs:rec.obs,
+      uid:u.uid,ts:ff.serverTimestamp(),app:'v9.3'});return 'vivo';}
   if(PV.modo==='vivo'&&PV.fs){const ff=PV.fs.ff;
     await ff.setDoc(ff.doc(PV.fs.db,PV_COL,id),{est:rec.est,fecha:rec.fecha,mm:rec.mm,falta:rec.falta,nombre:rec.nombre,obs:rec.obs,ts:ff.serverTimestamp(),app:'v9'});
     return 'vivo';}
@@ -107,17 +119,19 @@ function pvRefrescar(){const s=document.getElementById('pluviometros');if(!s||!s
 function renderPluvio(){if(!document.getElementById('pvForm'))return;
   if(!PV.muni)PV.muni=curMuni;if(!PV.mes){const h=pvParse(pvHoyISO());PV.mes=h.y+'-'+pvP2(h.m);}
   if(PV.modo==='cargando')pvConectar();
-  pvEstado();pvFormSync();pvTabla();pvMapa();pvRecientes();pvGraficos();pvConsolidado();}   // v9.1: gráficos
+  pvEstado();pvFormSync();pvTabla();pvMapa();pvRecientes();pvGraficos();pvConsolidado();   // v9.1: gráficos
+  if(typeof usrRender==='function')usrRender();}   // v9.3: sesión, permisos y administración
 function pvEstado(){const b=document.getElementById('pvModo');if(!b)return;
-  if(PV.modo==='vivo'){b.className='pv-modo vivo';b.innerHTML='<span class="pv-dot"></span> EN VIVO · las lecturas se guardan en la base de datos del ejercicio y se ven en todas las pantallas';}
+  if(PV_RED==='real'&&PV.modo==='vivo'){b.className='pv-modo vivo';b.innerHTML='<span class="pv-dot"></span> RED REAL · EN VIVO · '+PVD.est.length+' pluviómetro(s) registrado(s). '+(typeof usrActual==='function'&&usrActual()?'Las lecturas quedan registradas con su usuario.':'Para registrar lecturas hay que iniciar sesión.')+'';}
+  else if(PV.modo==='vivo'){b.className='pv-modo vivo';b.innerHTML='<span class="pv-dot"></span> RED DE PRUEBA · EN VIVO · las lecturas se guardan en la base de datos del ejercicio y se ven en todas las pantallas';}
   else if(PV.modo==='local'){b.className='pv-modo local';b.innerHTML='● SOLO EN ESTE NAVEGADOR · la base de datos todavía no acepta lecturas'+
     (PV.err==='permission-denied'?' (faltan publicar las reglas de Firestore de la v9)':PV.err?' ('+esc(PV.err)+')':'')+'. Lo que se registre aquí no lo verán otras personas.';}
   else{b.className='pv-modo';b.textContent='● Conectando con la base de datos…';}}
 function pvFormSync(){const $=id=>document.getElementById(id);
   const sm=$('pvMuni');if(sm.value!==PV.muni)sm.value=PV.muni;
-  const ests=pvEstsDe(PV.muni);if(!PV.est||!PV_EST[PV.est]||PV_EST[PV.est].muni!==PV.muni)PV.est=ests.length?ests[0].id:null;
+  const ests=typeof usrEstsPermitidos==='function'?usrEstsPermitidos(PV.muni):pvEstsDe(PV.muni);if(!PV.est||!PV_EST[PV.est]||PV_EST[PV.est].muni!==PV.muni)PV.est=ests.length?ests[0].id:null;
   const se=$('pvEst');const opts=ests.map(e=>'<option value="'+e.id+'">'+e.id+' · '+esc(e.n)+'</option>').join('');
-  if(se.dataset.m!==PV.muni){se.innerHTML=opts;se.dataset.m=PV.muni;}se.value=PV.est||'';
+  const key=PV.muni+'|'+ests.map(e=>e.id).join(',');if(se.dataset.m!==key){se.innerHTML=opts;se.dataset.m=key;}se.value=PV.est||'';
   pvFormInfo();}
 function pvFormInfo(){const $=id=>document.getElementById(id),f=$('pvFecha').value,info=$('pvFInfo');if(!f||!PV.est){info.innerHTML='';return;}
   const r=pvLect(PV.est,f);
@@ -152,7 +166,7 @@ function pvMapa(){const box=document.getElementById('pvMap');if(!box||typeof L==
       .bindPopup(()=>pvPopup(e),{maxWidth:300}).addTo(PV.ly);
     L.marker(e.ll,{icon:L.divIcon({className:'pv-lbl',html:e.id.split('-')[1],iconSize:[30,12],iconAnchor:[-8,6]}),interactive:false}).addTo(PV.ly);});
   if(!PV.mapMuni||PV.mapMuni!==PV.muni){PV.map.fitBounds(lim.getBounds(),{padding:[12,12]});PV.mapMuni=PV.muni;}}
-function pvPopup(e){const D=pvHoyISO();let h='<div class="ppop" style="min-width:230px"><b>'+e.id+' · '+esc(e.n)+'</b><div class="pv-mut">Pluviómetro manual de prueba · subcuenca '+e.s+'</div>'+
+function pvPopup(e){const D=pvHoyISO();let h='<div class="ppop" style="min-width:230px"><b>'+e.id+' · '+esc(e.n)+'</b><div class="pv-mut">Pluviómetro manual '+(PV_RED==='real'?'· red real':'de prueba')+' · subcuenca '+esc(e.s||'—')+'</div>'+
   '<table style="width:100%;margin-top:6px;font-size:.78rem">';
   for(let k=6;k>=0;k--){const iso=pvAdd(D,-k),r=pvLect(e.id,iso);h+='<tr><td>'+pvFechaCorta(iso)+'</td><td style="text-align:right">'+(r?(r.falta?'sin dato':pvFmt(r.mm)+' mm'):'<span class="pv-mut">sin lectura</span>')+'</td></tr>';}
   return h+'</table><button class="btn pv-mini" style="margin-top:6px" onclick="pvIrRegistro(\''+e.id+'\')">Registrar lectura</button></div>';}
@@ -166,7 +180,7 @@ function pvRecientes(){const box=document.getElementById('pvRec');if(!box)return
       return '<tr'+(x.k===PV.ultimo?' class="pv-new"':'')+'><td><b>'+esc(x.v.est)+'</b> · '+esc(e.n)+'</td><td>'+pvFechaCorta(x.v.fecha)+'</td><td class="num"><b>'+(x.v.falta?'sin dato':pvFmt(x.v.mm)+' mm')+'</b></td>'+
         '<td class="pv-mut">'+(x.v.nombre?esc(x.v.nombre):'')+(x.src==='local'?' · solo este navegador':'')+'</td></tr>';}).join('')+'</tbody></table>'+
       (all.length>12?'<p class="note">… y '+(all.length-12)+' lecturas más.</p>':''):
-    '<p class="note" style="margin:0">Todavía no se han ingresado lecturas en el ejercicio.</p>';}
+    '<p class="note" style="margin:0">Todavía no se han ingresado lecturas'+(PV_RED==='real'?' en la red real.':' en el ejercicio.')+'</p>';}
 
 /* ---------- Consolidado mensual (tamaño carta, línea gráfica del Manual) ---------- */
 function pvMesDatos(mu,ym){const y=+ym.slice(0,4),m=+ym.slice(5,7),nd=pvDiasMes(y,m),hoy=pvHoyISO();
@@ -259,35 +273,35 @@ function pvCsv(){const c=PV.cons||pvMesDatos(PV.muni,PV.mes);
     const nombre=$('pvNombre').value.trim().slice(0,60),obs=$('pvObs').value.trim().slice(0,200);
     const err=!PV.est?'Elija el pluviómetro.':!f?'Elija la fecha de la lectura.':f>pvHoyISO()?'La fecha no puede ser posterior a hoy.':f<($('pvFecha').min)?'La fecha es anterior al inicio de la red ('+$('pvFecha').min+').':
       !falta&&txt===''?'Escriba la lluvia en mm (0 si no llovió) o marque «No se leyó».':!falta&&(isNaN(mm)||mm<0)?'La lluvia debe ser un número igual o mayor que 0.':
-      !falta&&mm>PV_MAX_MM?'El pluviómetro mide hasta '+PV_MAX_MM+' mm: si se rebalsó, escriba '+PV_MAX_MM+' y anótelo en la observación.':!nombre?'Escriba el nombre de quien leyó el pluviómetro.':null;
+      !falta&&mm>PV_MAX_MM?'El pluviómetro mide hasta '+PV_MAX_MM+' mm: si se rebalsó, escriba '+PV_MAX_MM+' y anótelo en la observación.':!nombre&&PV_RED!=='real'?'Escriba el nombre de quien leyó el pluviómetro.':null;
     if(err){msg.classList.add('err');msg.textContent=err;return;}
     try{localStorage.setItem('saat_pv_nombre',nombre);}catch(e){}
     const btn=$('pvGuardar');btn.disabled=true;
     try{const r=await pvGuardar({est:PV.est,fecha:f,mm:falta?0:Math.round(mm*10)/10,falta:falta,nombre:nombre,obs:obs});
-      msg.classList.add('ok');msg.innerHTML='✔ Guardado: <b>'+PV.est+'</b>, lectura del '+pvFechaCorta(f)+' = <b>'+(falta?'sin dato':pvFmt(mm)+' mm')+'</b>'+(r==='local'?' (solo en este navegador)':' en la base de datos del ejercicio')+'.';
+      msg.classList.add('ok');msg.innerHTML='✔ Guardado: <b>'+PV.est+'</b>, lectura del '+pvFechaCorta(f)+' = <b>'+(falta?'sin dato':pvFmt(mm)+' mm')+'</b>'+(r==='local'?' (solo en este navegador)':PV_RED==='real'?' en la red real':' en la base de datos del ejercicio')+'.';
       PV.ultimo=PV.est+'_'+f;$('pvMm').value='';$('pvObs').value='';$('pvFalta').checked=false;$('pvMm').disabled=false;renderPluvio();}
     catch(e){console.error(e);msg.classList.add('err');
-      msg.textContent=e.code==='permission-denied'?'La base de datos rechazó la lectura (revise los datos o las reglas de Firestore de la v9).':'No se pudo guardar: '+e.message;}
+      msg.textContent=e.code==='sin-sesion'?e.message:e.code==='permission-denied'?(PV_RED==='real'?'La base de datos rechazó la lectura: su usuario no tiene permiso para ese pluviómetro, está desactivado o los datos no son válidos.':'La base de datos rechazó la lectura (revise los datos o las reglas de Firestore de la v9).'):'No se pudo guardar: '+e.message;}
     finally{btn.disabled=false;}});
   document.getElementById('pvTabla').addEventListener('click',e=>{const b=e.target.closest('[data-reg]');if(b)pvIrRegistro(b.dataset.reg);});
   $('pvMes').addEventListener('change',e=>{if(e.target.value){PV.mes=e.target.value;pvConsolidado();}});
   $('pvPdf').addEventListener('click',()=>pvDescargar('pdf'));$('pvJpg').addEventListener('click',()=>pvDescargar('jpg'));$('pvCsv').addEventListener('click',pvCsv);})();
 
 /* ---------- Capa del Mapa principal (pestaña Mapa y subcuencas) ---------- */
-function pvCapaMapa(){const g=L.layerGroup();
-  PVD.est.forEach(e=>{if(!e.ll)return;
+function pvCapaMapa(lista,real){const g=L.layerGroup();
+  (lista||PVD_PRUEBA.est).forEach(e=>{if(!e.ll)return;
     L.marker(e.ll,{icon:L.divIcon({className:'pv-ico',html:'<span title="Pluviómetro">🌧</span>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:600})
-      .bindTooltip('<b>'+e.id+'</b> · pluviómetro de prueba · '+esc(e.n))
+      .bindTooltip('<b>'+e.id+'</b> · '+(real?'pluviómetro de la red real':'pluviómetro de prueba')+' · '+esc(e.n))
       .bindPopup(()=>{const D=pvHoyISO(),I=pvIndicadores(e.id,D),u=pvUltima(e.id,D);
-        return '<div class="ppop pcom"><b>🌧 '+e.id+' · '+esc(e.n)+'</b><div class="pv-mut">Pluviómetro manual · red de prueba (datos inventados) · subcuenca '+e.s+'</div>'+
+        return '<div class="ppop pcom"><b>🌧 '+e.id+' · '+esc(e.n)+'</b><div class="pv-mut">Pluviómetro manual · '+(real?'red real':'red de prueba (datos inventados)')+' · subcuenca '+esc(e.s||'—')+'</div>'+
           '<table style="margin-top:6px"><tr><td>Última lectura</td><td>'+(u?pvFmt(u.r.mm)+' mm ('+pvFechaCorta(u.iso)+')':'—')+'</td></tr>'+
           '<tr><td>Días secos seguidos</td><td>'+pvChip(I.nr,I.r.dias+' días')+'</td></tr>'+
           '<tr><td>Racha más larga may–oct</td><td>'+(I.nrm===null?'—':pvChip(I.nrm,I.rm.dias+' días'))+'</td></tr>'+
           '<tr><td>Péntadas seguidas &lt; 10 mm</td><td>'+pvChip(I.np,String(I.pe.n))+'</td></tr></table>'+
-          '<button class="btn pv-mini" style="margin-top:6px" onclick="if(map)map.closePopup();irA(\'pluviometros\');pvIrRegistro(\''+e.id+'\')">Abrir en Pluviómetros</button></div>';},{maxWidth:330})
+          '<button class="btn pv-mini" style="margin-top:6px" onclick="if(map)map.closePopup();irA(\'pluviometros\');'+(real?'usrRed(\'real\');':'usrRed(\'prueba\');')+'pvIrRegistro(\''+e.id+'\')">Abrir en Pluviómetros</button></div>';},{maxWidth:330})
       .addTo(g);});
   return g;}
-(function(){try{if(typeof map!=='undefined'&&map&&ctlCapas&&PVD.est.length){const g=pvCapaMapa();g.addTo(map);ctlCapas.addOverlay(g,'Pluviómetros comunitarios (red de prueba)');}}
+(function(){try{if(typeof map!=='undefined'&&map&&ctlCapas&&PVD_PRUEBA.est.length){const g=pvCapaMapa(PVD_PRUEBA.est,false);g.addTo(map);ctlCapas.addOverlay(g,'Pluviómetros comunitarios (red de prueba)');}}
   catch(e){console.warn('capa de pluviómetros:',e.message);}})();
 
 /* ===========================================================================

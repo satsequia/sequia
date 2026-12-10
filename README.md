@@ -1,5 +1,10 @@
-# SAAT Sequías **v9.2** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
+# SAAT Sequías **v9.3** · Sistema de Alerta y Acciones Tempranas ante Sequías · Corredor Seco de Honduras
 
+> **v9.3 (2026-12-10) — usuarios por rol y red real de pluviómetros.** Inicio de sesión (Firebase Authentication), roles administrador /
+> técnico municipal / observador (`usuarios.js`, perfiles en `v93_usuarios`), red real de pluviómetros (`v93_pluviometros`, `v93_lecturas`) separada
+> de la red de prueba, con permisos en `firestore.rules`. Restablecimiento de contraseñas por administrador o técnico
+> (tarea `restablecer_claves_v93.yml` cada 10 min) y por correo; administradores con correo real. **Requiere activar Authentication y crear el primer administrador**: ver `docs/CAMBIOS_v9.md`.
+>
 > **v9.2 (2026-12-08) — semáforo SAAT por temporada.** SPEI-3 de mayo a octubre; de noviembre a marzo el más seco de SPEI-6 y
 > SPEI-12; en abril SPEI-12; nivel vigente al cierre de cada década (`ingest/estado_saat.js`). Paleta única, ranking con percentil y área
 > municipal por nivel. Propuesta pendiente de validación. Detalle en `docs/CAMBIOS_v9.md`.

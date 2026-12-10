@@ -1,5 +1,5 @@
 rules_version = '2';
-// SAAT Sequía v3–v9 · GOAL · HN-M26-53765
+// SAAT Sequía v3–v9.3 · GOAL · HN-M26-53765
 // Datos climáticos = lectura pública. Escritura SOLO desde el Admin SDK
 // (GitHub Actions con la cuenta de servicio), que IGNORA estas reglas.
 // Conserva las reglas de v1/v2 (municipios/, config/) para no romper esas versiones.
@@ -20,7 +20,7 @@ service cloud.firestore {
     // Lectura pública; cualquiera con la aplicación puede crear o corregir una lectura, pero solo con
     // datos válidos: un documento por pluviómetro y día («CAB-P01_2026-12-07»), lluvia de 0 a 250 mm,
     // fecha y hora del servidor. No se puede borrar desde la aplicación (se corrige guardando de nuevo).
-    // Antes de usar la red real: agregar acceso por observador (cuentas o clave por pluviómetro).
+    // La red real (v9.3) usa colecciones aparte con acceso por usuario (ver abajo).
     match /v9_pluvio_prueba/{id} {
       allow read: if true;
       allow create, update: if lecturaValida(id);
@@ -37,6 +37,119 @@ service cloud.firestore {
         && d.falta is bool
         && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
         && (!('obs' in d) || (d.obs is string && d.obs.size() <= 200))
+        && d.ts == request.time;
+    }
+
+
+    // ===================== v9.3: usuarios por rol y red real de pluviómetros =====================
+    // Roles (v93_usuarios/{uid}.rol): admin (GOAL, todos los municipios) · tecnico (su municipio) · observador (sus pluviómetros).
+    // El primer administrador se crea a mano en la consola de Firebase (la consola no pasa por estas reglas).
+    function sesion() { return request.auth != null; }
+    function rutaPerfil() { return /databases/$(database)/documents/v93_usuarios/$(request.auth.uid); }
+    function perfil() { return get(rutaPerfil()).data; }
+    function activo() { return sesion() && exists(rutaPerfil()) && perfil().activo == true; }
+    function esAdmin() { return activo() && perfil().rol == 'admin'; }
+    function esTecnico() { return activo() && perfil().rol == 'tecnico'; }
+    function muniDeCodigo(id) {
+      return id.matches('^CAB-.*') ? 'cabanas' : (id.matches('^MAR-.*') ? 'marcala' : (id.matches('^SFR-.*') ? 'sanfrancisco' : 'ninguno'));
+    }
+
+    match /v93_usuarios/{uid} {
+      allow read: if sesion() && (request.auth.uid == uid || esAdmin()
+                    || (esTecnico() && resource.data.muni == perfil().muni));
+      allow create: if usuarioValido() && request.resource.data.creadoPor == request.auth.uid
+                    && (esAdmin() || (esTecnico() && request.resource.data.rol == 'observador'
+                                      && request.resource.data.muni == perfil().muni));
+      allow update: if usuarioValido() && request.auth.uid != uid
+                    && request.resource.data.usuario == resource.data.usuario
+                    && request.resource.data.correo == resource.data.correo
+                    && request.resource.data.creadoPor == resource.data.creadoPor
+                    && (esAdmin() || (esTecnico() && resource.data.rol == 'observador' && resource.data.muni == perfil().muni
+                                      && request.resource.data.rol == 'observador' && request.resource.data.muni == perfil().muni));
+      allow delete: if esAdmin() && request.auth.uid != uid;
+    }
+    function usuarioValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['usuario', 'correo', 'nombre', 'rol', 'muni', 'est', 'activo', 'creado', 'creadoPor', 'actualizado', 'actualizadoPor'])
+        && d.keys().hasAll(['usuario', 'correo', 'nombre', 'rol', 'muni', 'est', 'activo', 'creadoPor', 'actualizadoPor'])
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+        && d.usuario is string && d.usuario.size() > 0 && d.usuario.size() <= 80
+        && d.correo is string && d.correo.size() <= 100
+        && d.rol in ['admin', 'tecnico', 'observador']
+        && d.muni in ['cabanas', 'marcala', 'sanfrancisco', 'todos']
+        && ((d.rol == 'admin') == (d.muni == 'todos'))
+        && d.est is list && d.est.size() <= 30
+        && d.activo is bool
+        && d.actualizadoPor == request.auth.uid
+        // los administradores deben tener un correo real (para poder recuperar su contraseña)
+        && (d.rol != 'admin' || (d.correo.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$') && !d.correo.matches('.*@saat-sequias[.]hn$')));
+    }
+
+    // Solicitudes de restablecimiento de contraseña (v93_restablecer/{uid del usuario}).
+    // Las crea un administrador (cualquier usuario) o un técnico (observadores de su municipio); nadie se restablece a sí mismo.
+    // La tarea de GitHub Actions restablecer_claves (Admin SDK, ignora estas reglas) pone la contraseña temporal y la deja
+    // en el documento; solo quien la pidió puede leerla. Se borra al confirmar la entrega o a las 24 horas.
+    match /v93_restablecer/{uid} {
+      allow read: if activo() && resource.data.pedidoPor == request.auth.uid;
+      allow create, update: if activo() && solicitudValida(uid);
+      allow delete: if activo() && (resource.data.pedidoPor == request.auth.uid || esAdmin());
+    }
+    function solicitudValida(uid) {
+      let d = request.resource.data;
+      let obj = get(/databases/$(database)/documents/v93_usuarios/$(uid)).data;
+      return d.keys().hasOnly(['uid', 'usuario', 'nombre', 'pedidoPor', 'pedido', 'estado'])
+        && d.uid == uid && uid != request.auth.uid
+        && d.pedidoPor == request.auth.uid && d.estado == 'pendiente' && d.pedido == request.time
+        && d.usuario is string && d.usuario.size() <= 80 && d.nombre is string && d.nombre.size() <= 60
+        && exists(/databases/$(database)/documents/v93_usuarios/$(uid))
+        && (esAdmin() || (esTecnico() && obj.rol == 'observador' && obj.muni == perfil().muni));
+    }
+
+    // Pluviómetros de la red real: lectura pública; los registran administradores y técnicos de su municipio.
+    match /v93_pluviometros/{id} {
+      allow read: if true;
+      allow create, update: if pluviometroValido(id)
+                    && (esAdmin() || (esTecnico() && request.resource.data.muni == perfil().muni
+                                      && (resource == null || resource.data.muni == perfil().muni)));
+      allow delete: if esAdmin();
+    }
+    function pluviometroValido(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id', 'muni', 'n', 'll', 's', 'ubic', 'obs', 'activo', 'ts', 'por'])
+        && id.matches('^(CAB|MAR|SFR)-P[0-9]{2}$') && d.id == id && d.muni == muniDeCodigo(id)
+        && d.n is string && d.n.size() > 0 && d.n.size() <= 80
+        && d.ll is list && d.ll.size() == 2 && (d.ll[0] is float || d.ll[0] is int) && (d.ll[1] is float || d.ll[1] is int)
+        && d.ll[0] > 12.9 && d.ll[0] < 16.6 && d.ll[1] > -89.4 && d.ll[1] < -83.1
+        && d.s is string && d.s.size() <= 12 && d.ubic is string && d.ubic.size() <= 80 && d.obs is string && d.obs.size() <= 60
+        && d.activo is bool && d.ts == request.time && d.por == request.auth.uid;
+    }
+
+    // Lecturas de la red real: lectura pública; escriben solo usuarios activos con permiso sobre ese pluviómetro.
+    match /v93_lecturas/{id} {
+      allow read: if true;
+      allow create, update: if activo() && lecturaRealValida(id) && puedeRegistrar(request.resource.data.est);
+      allow delete: if esAdmin();
+    }
+    function puedeRegistrar(est) {
+      let p = get(/databases/$(database)/documents/v93_pluviometros/$(est)).data;
+      return p.activo == true
+        && (perfil().rol == 'admin'
+            || (perfil().rol == 'tecnico' && p.muni == perfil().muni)
+            || (perfil().rol == 'observador' && est in perfil().est));
+    }
+    function lecturaRealValida(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['est', 'fecha', 'mm', 'falta', 'nombre', 'obs', 'uid', 'ts', 'app'])
+        && d.keys().hasAll(['est', 'fecha', 'mm', 'falta', 'nombre', 'uid', 'ts'])
+        && d.est is string && d.est.matches('^(CAB|MAR|SFR)-P[0-9]{2}$')
+        && exists(/databases/$(database)/documents/v93_pluviometros/$(d.est))
+        && d.fecha is string && d.fecha.matches('^20[2-3][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && id == d.est + '_' + d.fecha
+        && (d.mm is int || d.mm is float) && d.mm >= 0 && d.mm <= 250
+        && d.falta is bool
+        && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+        && (!('obs' in d) || (d.obs is string && d.obs.size() <= 200))
+        && d.uid == request.auth.uid
         && d.ts == request.time;
     }
 
