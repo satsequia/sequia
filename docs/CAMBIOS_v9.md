@@ -91,3 +91,63 @@ cálculo diario (marcado «cálculo diario»). Nuevo: `ingest/estado_saat.js`. M
 ni las reglas de Firestore.
 Pendiente para después del taller (no incluido): ventana móvil de 3 meses (90 días) en lugar de meses calendario, que eliminaría el salto
 del día 1 desde el motor; requiere revalidar el motor y los umbrales del Bloque 2/3.
+
+## v9.3 (2026-12-10) — usuarios por rol y red real de pluviómetros
+Motivo: GOAL necesita «Registro de pluviómetros manuales en la red» y «Creación de los usuarios para el registro de datos en la
+aplicación». Hasta la v9.2 la única red era la de prueba, abierta a cualquiera.
+
+1. **Inicio de sesión** (Firebase Authentication, correo y contraseña; `usuarios.js`, nuevo). Los observadores sin correo entran con
+   un *usuario* corto (p. ej. `maria.cab01`), que la aplicación convierte en el correo interno `maria.cab01@saat-sequias.hn` (no recibe
+   correos). Cada usuario puede cambiar su contraseña; los usuarios con correo real pueden recuperarla desde la consola de Firebase.
+2. **Roles** (perfil en `v93_usuarios/{uid}`):
+   - `admin` (GOAL / consultoría): los tres municipios; registra pluviómetros y crea técnicos, observadores y otros administradores.
+   - `tecnico` (técnico municipal): solo su municipio; registra pluviómetros y crea, edita o desactiva observadores.
+   - `observador`: solo registra lecturas de los pluviómetros que tiene asignados.
+   Para quitar el acceso se **desactiva** el usuario (las reglas rechazan sus escrituras). La consulta sigue siendo pública y sin sesión.
+3. **Red real** separada de la de prueba: pluviómetros en `v93_pluviometros/{código}` (código `CAB|MAR|SFR-Pnn`, comunidad,
+   coordenadas, subcuenca calculada automáticamente con los límites de la aplicación, observador de referencia, activo) y lecturas en
+   `v93_lecturas/{código_fecha}` (además de los datos de la v9 guardan el `uid` de quien registró; el nombre se toma del perfil).
+   Selector «Red real / Red de prueba» en la pestaña Pluviómetros; si hay pluviómetros reales, la aplicación abre la red real. La red de
+   prueba (`v9_pluvio_prueba`) queda abierta para el ejercicio de capacitación. Capa «Pluviómetros comunitarios (red real)» en el Mapa.
+4. **Contraseñas olvidadas.**
+   - *Restablecimiento por administrador o técnico:* botón «🔑 Restablecer» en la tabla de usuarios. El administrador puede restablecer
+     a cualquier usuario y el técnico a los observadores de su municipio; nadie se restablece a sí mismo. La app deja la solicitud en
+     `v93_restablecer/{uid}` y la tarea de GitHub Actions `restablecer_claves_v93.yml` (cada 10 minutos; GitHub puede retrasarla hasta
+     ~30 min) ejecuta `ingest/restablecer_claves.py` con la cuenta de servicio: vuelve a verificar el permiso, pone una contraseña temporal
+     de 9 caracteres (p. ej. `26sk-he9v`), cierra las sesiones abiertas del usuario y deja la contraseña en la solicitud, visible SOLO
+     para quien la pidió. Se borra al pulsar «Ya la entregué» o a las 24 horas. Costo cero (repositorio público).
+   - *Por correo:* enlace «¿Olvidó su contraseña?» en la ventana de inicio de sesión (correo de recuperación de Firebase), solo para
+     usuarios con correo real.
+   - *Los administradores deben tener correo real* (lo exigen la interfaz y las reglas), para que siempre puedan recuperar su acceso.
+     Se recomienda tener al menos dos administradores.
+5. **Reglas de Firestore** (`firestore.rules`): los permisos se aplican en la base de datos, no solo en la interfaz. Probadas con el
+   emulador de Firestore (52 casos: lecturas por rol, pluviómetros por municipio, altas y ediciones de usuarios, privacidad de los
+   perfiles, usuario desactivado, coordenadas y códigos inválidos, administradores con correo real, solicitudes de
+   restablecimiento por rol y privacidad de la contraseña temporal, red de prueba abierta). Prueba de extremo a extremo con los emuladores
+   de Authentication y Firestore: alta de pluviómetros y usuarios por el administrador, registro por la observadora solo en su pluviómetro,
+   cambio de contraseña, técnico limitado a su municipio y a crear observadores, rechazo de un administrador sin correo, restablecimiento
+   pedido por el técnico, atendido por `restablecer_claves.py` y entrada de la observadora con la contraseña temporal (la anterior ya no sirve).
+
+### Puesta en marcha de la v9.3 (una sola vez, en la consola de Firebase del proyecto `satsequia-3b2a9`)
+1. **Authentication → Sign-in method → Correo electrónico/contraseña → Habilitar.**
+2. **Authentication → Settings → Dominios autorizados**: verificar que esté `satsequia.github.io` (agregarlo si no está).
+3. **Firestore → Reglas**: pegar `firestore.rules` y **Publicar** (sin este paso nadie puede escribir en la red real).
+4. **Primer administrador** (la consola no pasa por las reglas):
+   a. Authentication → Users → **Add user**: correo **`satsequia@gmail.com`** (la cuenta del proyecto, la misma de GitHub y de Firebase) y una
+      contraseña **distinta** de la de Gmail. Es la contraseña para entrar a la aplicación; si se olvida, se recupera con «¿Olvidó su
+      contraseña?», que envía el correo a esa misma cuenta de Gmail. No escribir la contraseña en el código ni en documentos.
+   b. Copiar el **User UID** del usuario creado.
+   c. Firestore → Iniciar colección `v93_usuarios` → ID del documento = ese UID, con los campos:
+      `usuario` (string) `satsequia@gmail.com` · `correo` (string) `satsequia@gmail.com` · `nombre` (string) p. ej. `Administración GOAL` · `rol` (string) `admin` ·
+      `muni` (string) `todos` · `est` (array) vacío · `activo` (boolean) `true` · `creadoPor` (string) `consola` · `actualizadoPor` (string) `consola`.
+5. Subir a GitHub los archivos del lote `SUBIR_A_GITHUB_v9.3` y **mover `restablecer_claves_v93.yml` a `.github/workflows/`**
+   (Actions → la tarea debe aparecer como «Restablecer contrasenas SAAT v9.3»). Recargar la aplicación con Ctrl + F5.
+6. Entrar con el administrador (pestaña Pluviómetros → Iniciar sesión), registrar los pluviómetros reales y crear los usuarios.
+   Crear un segundo administrador con otro correo real (p. ej. el de la persona responsable en GOAL), para que el acceso no dependa
+   de una sola cuenta. Se recomienda activar la verificación en dos pasos en la cuenta de Gmail satsequia@gmail.com, porque controla
+   GitHub, Firebase y la administración de la aplicación.
+
+Costo: Authentication con correo y contraseña es gratuito en el plan Spark; cada lectura guardada hace 3–4 lecturas de reglas (perfil y
+pluviómetro), muy por debajo de la cuota diaria.
+Archivos: nuevos `usuarios.js`, `ingest/restablecer_claves.py`, `restablecer_claves_v93.yml` y `docs/test_reglas_v93.mjs`; modificados `index.html`, `pluviometros.js`, `firestore.rules`, `README.md`, `docs/CAMBIOS_v9.md`.
+Sin cambios: motor de índices, umbrales, semáforo, boletines, ingesta.
